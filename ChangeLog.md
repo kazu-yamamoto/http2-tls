@@ -28,6 +28,8 @@
   [#49](https://github.com/kazu-yamamoto/http2-tls/pull/49)
 * Drop sends only after close_notify
   [#50](https://github.com/kazu-yamamoto/http2-tls/pull/50)
+* Cap a timeout instead of wrapping around
+  [#51](https://github.com/kazu-yamamoto/http2-tls/pull/51)
 
 ## 0.5.9
 
