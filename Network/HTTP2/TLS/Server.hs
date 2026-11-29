@@ -36,6 +36,7 @@ module Network.HTTP2.TLS.Server (
     settingsSettingsRateLimit,
     settingsRstRateLimit,
     settingsInstallShutdownHandler,
+    settingsGracefulShutdownTimeout,
     settingsClose,
 
     -- * IO backend
@@ -319,6 +320,7 @@ tcpSettings :: Settings -> TCP.ServerSettings
 tcpSettings settings =
     TCP.defaultServerSettings
         { TCP.settingsInstallShutdownHandler = settingsInstallShutdownHandler settings
+        , TCP.settingsGracefulShutdownTimeout = settingsGracefulShutdownTimeout settings
         , TCP.settingsClose = settingsClose settings
         }
 
