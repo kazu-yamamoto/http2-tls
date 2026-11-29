@@ -93,8 +93,16 @@ data Settings = Settings
     --   connections being served are done.  Under the entry points which
     --   run HTTP\/2, it also sends each connection GOAWAY, which closes it
     --   once the streams it has taken are done.  The default does nothing.
+    --   How long the server waits for them is
+    --   'settingsGracefulShutdownTimeout'.
     --
     --   @since 0.5.7
+    , settingsGracefulShutdownTimeout :: Maybe Int
+    -- ^ Seconds a server told to stop waits for its connections before
+    --   killing the ones still there; @Just 0@ kills them at once.
+    --   'Nothing', the default, waits until they are done.
+    --
+    --   @since 0.6.0
     , settingsClose :: Socket -> IO ()
     -- ^ Closing a connection served by 'runTLS' or 'runTLSWithSocket',
     --   which do not know the protocol on top: a graceful close, say
@@ -129,5 +137,6 @@ defaultSettings =
         , settingsSettingsRateLimit = 4
         , settingsRstRateLimit = 4
         , settingsInstallShutdownHandler = const $ return ()
+        , settingsGracefulShutdownTimeout = Nothing
         , settingsClose = unsafeClose
         }
