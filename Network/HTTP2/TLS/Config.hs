@@ -16,6 +16,13 @@ import Network.Socket.BufferPool
 
 import Network.HTTP2.TLS.Server.Settings
 
+-- | A timeout in seconds to microseconds, capped at 'maxBound' rather than
+--   wrapping around: at most about 35 minutes on 32-bit systems.
+microseconds :: Int -> Int
+microseconds s
+    | s > maxBound `div` 1000000 = maxBound
+    | otherwise = s * 1000000
+
 allocConfigForServer
     :: Settings
     -> (ByteString -> IO ())
@@ -37,7 +44,7 @@ allocConfigForServer Settings{..} send sendWith recv recvWith mysa peersa = do
                 , C.confReadN = recvN
                 , C.confReadNWith = Just recvNWith
                 , C.confPositionReadMaker = C.defaultPositionReadMaker
-                , C.confTimeout = settingsTimeout * 1000000
+                , C.confTimeout = microseconds settingsTimeout
                 , C.confMySockAddr = mysa
                 , C.confPeerSockAddr = peersa
                 }
@@ -93,7 +100,7 @@ allocConfigForClient tout send sendWith recv recvWith mysa peersa = do
                 , C.confReadN = recvN
                 , C.confReadNWith = Just recvNWith
                 , C.confPositionReadMaker = C.defaultPositionReadMaker
-                , C.confTimeout = tout * 1000000
+                , C.confTimeout = microseconds tout
                 , C.confMySockAddr = mysa
                 , C.confPeerSockAddr = peersa
                 }

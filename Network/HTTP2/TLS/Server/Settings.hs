@@ -7,7 +7,8 @@ import Network.TLS (SessionManager, defaultKeyLogger, noSessionManager)
 -- Server settings type.
 data Settings = Settings
     { settingsTimeout :: Int
-    -- ^ Timeout in seconds. Non-positive values mean no timeout. (All)
+    -- ^ Timeout in seconds. Non-positive values mean no timeout.
+    -- On 32-bit systems, it is at most about 35 minutes. (All)
     --
     -- >>> settingsTimeout defaultSettings
     -- 30

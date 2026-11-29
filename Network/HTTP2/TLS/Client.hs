@@ -171,7 +171,7 @@ runTLSWithBackend
 runTLSWithBackend h2 cliconf settings@Settings{..} serverName port alpn giveUp action = do
     -- 'settingsTimeout' covers connecting and the handshake too, which
     -- could wait for ever on a silent server.  http2 times out the rest.
-    wd <- newTLSWatchdog $ settingsTimeout * 1000000
+    wd <- newTLSWatchdog $ microseconds settingsTimeout
     supervisedBy wd $
       runTCPClientWithSettings (tcpSettings settings giveUp wd) serverName (show port) $ \sock -> do
         params <- getClientParams settings sni port alpn
@@ -244,7 +244,7 @@ runH2CGivingUp cliconf settings serverName port client giveUp =
 runH2C'
     :: ClientConfig -> Settings -> HostName -> PortNumber -> Client a -> STM () -> IO a
 runH2C' cliconf settings@Settings{..} serverName port client giveUp = do
-    wd <- newTLSWatchdog $ settingsTimeout * 1000000
+    wd <- newTLSWatchdog $ microseconds settingsTimeout
     supervisedBy wd $
       runTCPClientWithSettings (tcpSettings settings giveUp wd) serverName (show port) $ \sock -> do
         handOver wd
