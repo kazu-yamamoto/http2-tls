@@ -7,7 +7,7 @@ import Network.TLS (SessionManager, defaultKeyLogger, noSessionManager)
 -- Server settings type.
 data Settings = Settings
     { settingsTimeout :: Int
-    -- ^ Timeout in seconds. (All)
+    -- ^ Timeout in seconds. Non-positive values mean no timeout. (All)
     --
     -- >>> settingsTimeout defaultSettings
     -- 30
