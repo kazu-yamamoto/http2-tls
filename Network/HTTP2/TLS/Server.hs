@@ -312,7 +312,7 @@ runIOH2C settings0 s action = do
 --   the action has the connection.
 supervising :: Settings -> (TLSWatchdog -> IO a) -> IO a
 supervising Settings{..} action = do
-    wd <- newTLSWatchdog $ settingsTimeout * 1000000
+    wd <- newTLSWatchdog $ microseconds settingsTimeout
     supervisedBy wd $ action wd
 
 tcpSettings :: Settings -> TCP.ServerSettings
