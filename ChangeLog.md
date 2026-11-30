@@ -30,6 +30,8 @@
   [#50](https://github.com/kazu-yamamoto/http2-tls/pull/50)
 * Cap a timeout instead of wrapping around
   [#51](https://github.com/kazu-yamamoto/http2-tls/pull/51)
+* Add settingsGracefulShutdownTimeout for servers
+  [#52](https://github.com/kazu-yamamoto/http2-tls/pull/52)
 
 ## 0.5.9
 
