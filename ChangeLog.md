@@ -12,6 +12,16 @@
   nothing else; the `TimeManager` that was passed with it reached
   nothing that reads it any more.
 * Requires `http2` with `confTimeout` and `time-manager` 0.5.3.
+* Breaking changes:
+  * `settingsUnsafeClose` is replaced by `settingsClose`.
+  * `settingsOpenClientSocket` is now
+    `forall g. AddrInfo -> STM g -> IO (Either g Socket)`.
+  * `IOBackend`: `sendWith` and `recvWith` take the STM action last and
+    return `Either g`; `sendManyWith` is added.
+  * Internal: `sendTCPWith`, `mkRecvTCP`, `mkRecvTCPWith`, `tlsIOBackend`
+    and `mkBackend` change their types; `timeoutIOBackend` and `gaveUp`
+    are removed; `mkBackend`, `tcpIOBackend`, `watchedIOBackend` and
+    `TLSBackend` are not exported.
 * Give up a client with a result, and take the STM action last.
   [#32](https://github.com/kazu-yamamoto/http2-tls/pull/32)
 * Give up through tls's handshakeWith, recvDataWith, sendDataWith and byeWith.
