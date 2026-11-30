@@ -56,6 +56,8 @@
   [#58](https://github.com/kazu-yamamoto/http2-tls/pull/58)
 * Internal: hide what needs the watchdog; mkRecvTCP takes STM last
   [#59](https://github.com/kazu-yamamoto/http2-tls/pull/59)
+* Deprecate settingsAddrInfoFlags
+  [#60](https://github.com/kazu-yamamoto/http2-tls/pull/60)
 
 ## 0.5.9
 
