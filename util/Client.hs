@@ -29,7 +29,7 @@ data Options = Options
     , optValidate :: Bool
     , optResumption :: Bool
     , opt0RTT :: Bool
-    , optTimeout :: Int
+    , optTimeout :: Maybe Int
     }
     deriving (Show)
 
