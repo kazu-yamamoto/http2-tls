@@ -38,6 +38,8 @@
   [#54](https://github.com/kazu-yamamoto/http2-tls/pull/54)
 * Require http2 5.5 and network-run 0.9
   [#55](https://github.com/kazu-yamamoto/http2-tls/pull/55)
+* util: report an IOException in one line
+  [#56](https://github.com/kazu-yamamoto/http2-tls/pull/56)
 
 ## 0.5.9
 
