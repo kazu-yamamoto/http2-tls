@@ -36,6 +36,8 @@
   [#53](https://github.com/kazu-yamamoto/http2-tls/pull/53)
 * util: common signals, exit codes and options
   [#54](https://github.com/kazu-yamamoto/http2-tls/pull/54)
+* Require http2 5.5 and network-run 0.9
+  [#55](https://github.com/kazu-yamamoto/http2-tls/pull/55)
 
 ## 0.5.9
 
