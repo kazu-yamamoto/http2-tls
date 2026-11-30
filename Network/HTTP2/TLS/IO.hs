@@ -33,8 +33,8 @@ import Network.HTTP2.TLS.Watchdog
 -- | A receiving function which gives up when the 'STM' action fires
 --   first.  It waits in 'STM', so the timeout's kill reaches it on
 --   Windows too.
-mkRecvTCP :: Settings -> STM () -> Socket -> IO (IO ByteString)
-mkRecvTCP settings giveUp sock = do
+mkRecvTCP :: Settings -> Socket -> STM () -> IO (IO ByteString)
+mkRecvTCP settings sock giveUp = do
     recvWith' <- mkRecvTCPWith settings sock
     return $ recvWith' giveUp >>= orTimeout
 
