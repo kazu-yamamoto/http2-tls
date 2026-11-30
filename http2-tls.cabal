@@ -58,6 +58,7 @@ executable h2-client
     hs-source-dirs:     util
     other-modules:      Client
                         Monitor
+                        Signal
     default-language:   Haskell2010
     default-extensions: Strict StrictData
     ghc-options:        -Wall -threaded -rtsopts
@@ -89,6 +90,7 @@ executable h2-server
     main-is:            h2-server.hs
     hs-source-dirs:     util
     other-modules:      Server
+                        Signal
     default-language:   Haskell2010
     default-extensions: Strict StrictData
     ghc-options:        -Wall -threaded

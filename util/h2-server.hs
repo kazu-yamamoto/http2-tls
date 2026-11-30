@@ -1,5 +1,4 @@
 {-# LANGUAGE BangPatterns #-}
-{-# LANGUAGE CPP #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 
@@ -11,11 +10,10 @@ import Network.TLS.SessionTicket
 import System.Console.GetOpt
 import System.Environment
 import System.Exit
-#if !defined(mingw32_HOST_OS)
-import System.Posix.Signals (Handler (..), installHandler, sigINT, sigTERM)
-#endif
+import Text.Read (readMaybe)
 
 import Server
+import Signal
 
 options :: [OptDescr (Options -> Options)]
 options =
@@ -34,13 +32,18 @@ options =
         ["key"]
         (ReqArg (\fl o -> o{optKeyFile = fl}) "<file>")
         "key file"
+    , Option
+        ['G']
+        ["grace"]
+        (ReqArg (\n o -> o{optGrace = Just $ readMaybe n}) "<seconds>")
+        "on a stop, kill connections still there after this (default: wait)"
     ]
 
 showUsageAndExit :: String -> IO a
 showUsageAndExit msg = do
     putStrLn msg
     putStrLn $ usageInfo usage options
-    exitFailure
+    exitWith $ ExitFailure 2
 
 serverOpts :: [String] -> IO (Options, [String])
 serverOpts argv =
@@ -52,6 +55,7 @@ data Options = Options
     { optKeyLogFile :: Maybe FilePath
     , optCertFile :: FilePath
     , optKeyFile :: FilePath
+    , optGrace :: Maybe (Maybe Int)
     }
     deriving (Show)
 
@@ -61,6 +65,7 @@ defaultOptions =
         { optKeyLogFile = Nothing
         , optCertFile = "servercert.pem"
         , optKeyFile = "serverkey.pem"
+        , optGrace = Nothing
         }
 
 usage :: String
@@ -73,6 +78,10 @@ main = do
     (host, port) <- case ips of
         [h, p] -> return (h, p)
         _ -> showUsageAndExit usage
+    grace <- case optGrace of
+        Nothing -> return Nothing
+        Just Nothing -> showUsageAndExit "--grace takes seconds"
+        Just g -> return g
     cred@(!_cc, !_priv) <-
         credentialLoadX509 optCertFile optKeyFile >>= either showUsageAndExit return
     sm <- newSessionTicketManager defaultConfig
@@ -84,19 +93,11 @@ main = do
                 { settingsKeyLogger = keylog
                 , settingsSessionManager = sm
                 , settingsEarlyDataSize = 4096
-                , settingsInstallShutdownHandler = installShutdownHandler
+                , settingsGracefulShutdownTimeout = grace
+                , settingsInstallShutdownHandler = onInterrupt
                 }
         creds = Credentials [cred]
+    -- The first signal stops the server gracefully, a second one ends
+    -- the process.
     run settings creds host (read port) server
 
--- | SIGINT and SIGTERM stop the server: each connection is sent GOAWAY
--- and closed once its streams are done.
-installShutdownHandler :: IO () -> IO ()
-#if defined(mingw32_HOST_OS)
-installShutdownHandler _ = return ()
-#else
-installShutdownHandler stop = do
-    _ <- installHandler sigINT (Catch stop) Nothing
-    _ <- installHandler sigTERM (Catch stop) Nothing
-    return ()
-#endif

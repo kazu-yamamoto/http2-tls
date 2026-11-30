@@ -1,4 +1,3 @@
-{-# LANGUAGE CPP #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE RecordWildCards #-}
@@ -15,14 +14,13 @@ import Network.TLS
 import System.Console.GetOpt
 import System.Environment
 import System.Exit
-#if !defined(mingw32_HOST_OS)
-import System.Posix.Signals (Handler (..), installHandler, sigINT)
-#endif
+import Text.Read (readMaybe)
 
 import Network.HTTP2.Client (Path)
 
 import Client
 import Monitor
+import Signal
 
 defaultOptions :: Options
 defaultOptions =
@@ -35,7 +33,7 @@ defaultOptions =
         , optValidate = False
         , optResumption = False
         , opt0RTT = False
-        , optTimeout = 30
+        , optTimeout = Just 30
         }
 
 usage :: String
@@ -86,7 +84,7 @@ options =
     , Option
         ['T']
         ["timeout"]
-        (ReqArg (\n o -> o{optTimeout = read n}) "<seconds>")
+        (ReqArg (\n o -> o{optTimeout = readMaybe n}) "<seconds>")
         "give up on each connection after this, except in interactive mode (default 30, none with 0)"
     ]
 
@@ -94,7 +92,7 @@ showUsageAndExit :: String -> IO a
 showUsageAndExit msg = do
     putStrLn msg
     putStrLn $ usageInfo usage options
-    exitFailure
+    exitWith $ ExitFailure 2
 
 clientOpts :: [String] -> IO (Options, [String])
 clientOpts argv =
@@ -111,6 +109,8 @@ main = do
         _ : [] -> showUsageAndExit usage
         h : p : [] -> return (h, read p, ["/"])
         h : p : ps -> return (h, read p, C8.pack <$> ps)
+    timeout <-
+        maybe (showUsageAndExit "--timeout takes seconds") return $ optTimeout opts
     when (optMonitor opts) $ void $ forkIO $ monitor $ threadDelay 1000000
     ref <- newIORef Nothing
     let keylog = case optKeyLogFile opts of
@@ -122,15 +122,16 @@ main = do
                 , settingsKeyLogger = keylog
                 , settingsSessionManager = sessionRef ref
                 }
-    -- Ctrl-C gives up, closing the connection with GOAWAY.
+    -- The first Ctrl-C gives up, closing the connection with GOAWAY;
+    -- a second one ends the process.
     interrupted <- newTVarIO False
-    installInterruptHandler $ atomically $ writeTVar interrupted True
+    onInterrupt $ atomically $ writeTVar interrupted True
     let interrupt = readTVar interrupted >>= check
         go settings' = do
             limit <-
                 if optInteractive opts
                     then return retry
-                    else deadline $ optTimeout opts
+                    else deadline timeout
             r <-
                 runWith
                     (defaultClientConfig settings' $ defaultAuthority host)
@@ -138,12 +139,15 @@ main = do
                     host
                     port
                     (client' opts paths)
-                    ((interrupt >> return "interrupted") `orElse` (limit >> return "timeout"))
+                    ((Interrupted <$ interrupt) `orElse` (TimedOut <$ limit))
             case r of
                 Right () -> return ()
-                Left reason -> do
-                    putStrLn $ "Gave up: " ++ reason
-                    exitFailure
+                Left TimedOut -> do
+                    putStrLn "Gave up: timeout"
+                    exitWith $ ExitFailure 124
+                Left Interrupted -> do
+                    putStrLn "Gave up: interrupted"
+                    exitWith $ ExitFailure 130
     go settings
     when (optResumption opts || opt0RTT opts) $ do
         mr <- readIORef ref
@@ -186,9 +190,4 @@ deadline n
         tv <- registerDelay $ min n 2000 * 1000000
         return $ readTVar tv >>= check
 
-installInterruptHandler :: IO () -> IO ()
-#if defined(mingw32_HOST_OS)
-installInterruptHandler _ = return ()
-#else
-installInterruptHandler action = void $ installHandler sigINT (Catch action) Nothing
-#endif
+data GaveUp = TimedOut | Interrupted
