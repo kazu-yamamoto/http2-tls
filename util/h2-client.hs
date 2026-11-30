@@ -132,7 +132,7 @@ main = do
                     then return retry
                     else deadline $ optTimeout opts
             r <-
-                runGivingUp
+                runWith
                     (defaultClientConfig settings' $ defaultAuthority host)
                     settings'
                     host

@@ -1,16 +1,11 @@
 packages: .
 
--- http2, http-semantics, network-run (openClientSocketWith, settingsClose) and
+-- http2, network-run (openClientSocketWith, settingsClose) and
 -- time-manager 0.5.3 (System.Watchdog) are not released yet.
 source-repository-package
   type: git
   location: https://github.com/kazu-yamamoto/http2.git
-  tag: b5d222af64cafdd7ee61eb4b930dab002cfeda57
-
-source-repository-package
-  type: git
-  location: https://github.com/kazu-yamamoto/http-semantics.git
-  tag: c62ff2ac488025697fa1e7aee3d3202be6e8385b
+  tag: 6c25b4017c5aa799261ac4cdeb22a7c13537d93a
 
 source-repository-package
   type: git

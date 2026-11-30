@@ -23,9 +23,9 @@ module Network.HTTP2.TLS.Client (
     runTLSWithConfig,
 
     -- ** Giving up
-    runGivingUp,
-    runH2CGivingUp,
-    runTLSGivingUp,
+    runWith,
+    runH2CWith,
+    runTLSWith,
 
     -- * Settings
     Settings,
@@ -139,7 +139,7 @@ runTLSWithConfig cliconf settings serverName port alpn action =
 --   already done by then is not given up on.
 --
 --   @since 0.6.0
-runTLSGivingUp
+runTLSWith
     :: ClientConfig
     -> Settings
     -> HostName
@@ -149,7 +149,7 @@ runTLSGivingUp
     -> (Context -> SockAddr -> SockAddr -> IO a)
     -> STM g
     -> IO (Either g a)
-runTLSGivingUp cliconf settings serverName port alpn action giveUp =
+runTLSWith cliconf settings serverName port alpn action giveUp =
     givingUp giveUp $ \giveUp' ->
         runTLSWithBackend False cliconf settings serverName port alpn giveUp' $ \ctx IOBackend{..} ->
             action ctx mySockAddr peerSockAddr
@@ -205,7 +205,7 @@ runWithConfig cliconf settings serverName port client =
 --   as 'Left'.  A client already done by then is not given up on.
 --
 --   @since 0.6.0
-runGivingUp
+runWith
     :: ClientConfig
     -> Settings
     -> HostName
@@ -213,7 +213,7 @@ runGivingUp
     -> Client a
     -> STM g
     -> IO (Either g a)
-runGivingUp cliconf settings serverName port client giveUp =
+runWith cliconf settings serverName port client giveUp =
     givingUp giveUp $ \giveUp' ->
         runTLSWithBackend True cliconf settings serverName port "h2" giveUp' $ \_ iobackend ->
             run' cliconf' settings iobackend client giveUp'
@@ -227,10 +227,10 @@ runH2CWithConfig
 runH2CWithConfig cliconf settings serverName port client =
     runH2C' cliconf settings serverName port client retry
 
--- | 'runH2CWithConfig', giving up as 'runGivingUp' does.
+-- | 'runH2CWithConfig', giving up as 'runWith' does.
 --
 --   @since 0.6.0
-runH2CGivingUp
+runH2CWith
     :: ClientConfig
     -> Settings
     -> HostName
@@ -238,7 +238,7 @@ runH2CGivingUp
     -> Client a
     -> STM g
     -> IO (Either g a)
-runH2CGivingUp cliconf settings serverName port client giveUp =
+runH2CWith cliconf settings serverName port client giveUp =
     givingUp giveUp $ runH2C' cliconf settings serverName port client
 
 runH2C'
@@ -268,7 +268,7 @@ run' cliconf Settings{..} IOBackend{..} client giveUp =
         )
         freeConfigForClient
         ( \conf ->
-            H2Client.runGivingUp cliconf conf client giveUp
+            H2Client.runWith cliconf conf client giveUp
                 >>= either (\_ -> E.throwIO GivenUp) return
         )
 
