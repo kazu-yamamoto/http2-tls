@@ -141,6 +141,8 @@ data Settings = Settings
     -- 0
     }
 
+{-# DEPRECATED settingsAddrInfoFlags "Not used; it has no effect." #-}
+
 -- | Default settings.
 defaultSettings :: Settings
 defaultSettings =
