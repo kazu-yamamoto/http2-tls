@@ -13,6 +13,8 @@ module Network.HTTP2.TLS.Server (
     PortNumber,
     runTLS,
     runTLSWithSocket,
+    runTLSStoppable,
+    runTLSWithSocketStoppable,
 
     -- * Settings
     Settings,
@@ -96,9 +98,11 @@ import Network.HTTP2.TLS.Server.Settings
 import Network.HTTP2.TLS.Supported
 import Network.HTTP2.TLS.Watchdog
 
--- | Running a TLS client.
+-- | Running a TLS server.
 --   'IOBackend' provides sending and receiving functions
---   with timeout based on 'Settings'.
+--   with timeout based on 'Settings'.  A server told to stop gives up
+--   on the handshakes, but not on the actions running; see
+--   'runTLSStoppable'.
 runTLS
     :: Settings
     -> Credentials
@@ -108,7 +112,23 @@ runTLS
     -- ^ ALPN
     -> (IOBackend -> IO ())
     -> IO ()
-runTLS = runTLS' False
+runTLS settings creds host port alpn action =
+    runTLS' False settings creds host port alpn $ \backend _ -> action backend
+
+-- | 'runTLS' whose action is also given an 'STM' action which succeeds
+--   once the server is told to stop, so that it can end by itself.
+--
+--   @since 0.6.0
+runTLSStoppable
+    :: Settings
+    -> Credentials
+    -> HostName
+    -> PortNumber
+    -> ByteString
+    -- ^ ALPN
+    -> (IOBackend -> STM () -> IO ())
+    -> IO ()
+runTLSStoppable = runTLS' False
 
 -- | 'runTLS', handing the connection over to http2 after the handshake
 --   if told so.  Otherwise the watchdog goes on supervising the action.
@@ -119,7 +139,7 @@ runTLS'
     -> HostName
     -> PortNumber
     -> ByteString
-    -> (IOBackend -> IO ())
+    -> (IOBackend -> STM () -> IO ())
     -> IO ()
 runTLS' h2 settings0 creds host port alpn action = do
     (settings, stopping) <- goingAway settings0
@@ -141,14 +161,12 @@ runTLS' h2 settings0 creds host port alpn action = do
                     -- The http2 library supervises the connection from here
                     -- with a watchdog of its own.
                     when h2 $ handOver wd
-                    action iobackend
+                    action iobackend stopping
                     byeGivingUp ctx
   where
     params = getServerParams settings0 creds alpn
 
--- | Running a TLS client.
---   'IOBackend' provides sending and receiving functions
---   with timeout based on 'Settings'.
+-- | 'runTLS' with a listening socket.
 runTLSWithSocket
     :: Settings
     -> Credentials
@@ -157,7 +175,21 @@ runTLSWithSocket
     -- ^ ALPN
     -> (IOBackend -> IO ())
     -> IO ()
-runTLSWithSocket = runTLSWithSocket' False
+runTLSWithSocket settings creds s alpn action =
+    runTLSWithSocket' False settings creds s alpn $ \backend _ -> action backend
+
+-- | 'runTLSStoppable' with a listening socket.
+--
+--   @since 0.6.0
+runTLSWithSocketStoppable
+    :: Settings
+    -> Credentials
+    -> Socket
+    -> ByteString
+    -- ^ ALPN
+    -> (IOBackend -> STM () -> IO ())
+    -> IO ()
+runTLSWithSocketStoppable = runTLSWithSocket' False
 
 -- | 'runTLSWithSocket', handing over as 'runTLS'' does.
 runTLSWithSocket'
@@ -166,7 +198,7 @@ runTLSWithSocket'
     -> Credentials
     -> Socket
     -> ByteString
-    -> (IOBackend -> IO ())
+    -> (IOBackend -> STM () -> IO ())
     -> IO ()
 runTLSWithSocket' h2 settings0 creds s alpn action = do
     (settings, stopping) <- goingAway settings0
@@ -187,7 +219,7 @@ runTLSWithSocket' h2 settings0 creds s alpn action = do
                     -- The http2 library supervises the connection from here
                     -- with a watchdog of its own.
                     when h2 $ handOver wd
-                    action iobackend
+                    action iobackend stopping
                     byeGivingUp ctx
   where
     params = getServerParams settings0 creds alpn
@@ -197,14 +229,14 @@ runTLSWithSocket' h2 settings0 creds s alpn action = do
 run :: Settings -> Credentials -> HostName -> PortNumber -> Server -> IO ()
 run settings0 creds host port server = do
     (settings, goAway) <- goingAway settings0
-    runTLS' True (byHTTP2 settings) creds host port "h2" $ run' settings goAway server
+    runTLS' True (byHTTP2 settings) creds host port "h2" $ \b _ -> run' settings goAway server b
 
 -- | Running an HTTP\/2 client over TLS (over TCP).
 --   ALPN is "h2".
 runWithSocket :: Settings -> Credentials -> Socket -> Server -> IO ()
 runWithSocket settings0 creds s server = do
     (settings, goAway) <- goingAway settings0
-    runTLSWithSocket' True (byHTTP2 settings) creds s "h2" $ run' settings goAway server
+    runTLSWithSocket' True (byHTTP2 settings) creds s "h2" $ \b _ -> run' settings goAway server b
 
 -- | Running an HTTP\/2 client over TCP.
 runH2C :: Settings -> HostName -> PortNumber -> Server -> IO ()
@@ -262,7 +294,7 @@ runIO
     -> IO ()
 runIO settings0 creds s action = do
     (settings, goAway) <- goingAway settings0
-    runTLSWithSocket' True (byHTTP2 settings) creds s "h2" $ \iobackend ->
+    runTLSWithSocket' True (byHTTP2 settings) creds s "h2" $ \iobackend _ ->
         runIO' settings goAway action iobackend
 
 runIO'
