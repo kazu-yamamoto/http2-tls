@@ -32,6 +32,8 @@
   [#51](https://github.com/kazu-yamamoto/http2-tls/pull/51)
 * Add settingsGracefulShutdownTimeout for servers
   [#52](https://github.com/kazu-yamamoto/http2-tls/pull/52)
+* Rename giving-up runners to *With
+  [#53](https://github.com/kazu-yamamoto/http2-tls/pull/53)
 
 ## 0.5.9
 
