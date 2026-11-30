@@ -131,7 +131,8 @@ data Settings = Settings
     -- 4
     , settingsTimeout :: Int
     -- ^ Timeout in seconds. Non-positive values mean no timeout.
-    -- On 32-bit systems, it is at most about 35 minutes. (H2 and H2c)
+    -- On 32-bit systems, it is at most about 35 minutes.  It also covers
+    -- connecting and the TLS handshake. (All)
     --
     -- If nothing is received from the server for this long, the connection is
     -- closed with 'Network.HTTP2.Client.ConnectionIsTimeout'.

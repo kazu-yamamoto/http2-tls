@@ -89,7 +89,6 @@ timedOutSTM (TLSWatchdog True wd) = W.timedOutSTM wd
 handOver :: TLSWatchdog -> IO ()
 handOver (TLSWatchdog _ wd) = W.handOver wd
 
--- | Supervising an action with the watchdog thread.
 -- | Running an action under the watchdog, whose last resort is thrown to
 --   this thread as an asynchronous exception of its own, so that nothing
 --   on the way takes it for an error, and comes out as 'ConnectionIsTimeout'.

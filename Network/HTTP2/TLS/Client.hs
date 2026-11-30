@@ -137,6 +137,8 @@ runTLSWithConfig cliconf settings serverName port alpn action =
 --   connecting, the TLS handshake, and what the action sends and
 --   receives.  What the action gave is returned as 'Left'.  An action
 --   already done by then is not given up on.
+--   Resolving the host name cannot be given up on.  The 'STM' action
+--   must keep succeeding once it has.
 --
 --   @since 0.6.0
 runTLSWith
@@ -203,6 +205,8 @@ runWithConfig cliconf settings serverName port client =
 --   connecting, the TLS handshake, and the HTTP\/2 connection, which is
 --   closed with a GOAWAY of NO_ERROR.  What the action gave is returned
 --   as 'Left'.  A client already done by then is not given up on.
+--   Resolving the host name cannot be given up on.  The 'STM' action
+--   must keep succeeding once it has.
 --
 --   @since 0.6.0
 runWith

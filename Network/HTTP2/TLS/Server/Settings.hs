@@ -8,7 +8,8 @@ import Network.TLS (SessionManager, defaultKeyLogger, noSessionManager)
 data Settings = Settings
     { settingsTimeout :: Int
     -- ^ Timeout in seconds. Non-positive values mean no timeout.
-    -- On 32-bit systems, it is at most about 35 minutes. (All)
+    -- On 32-bit systems, it is at most about 35 minutes.  During the TLS
+    -- handshake it is a deadline, not reset by progress. (All)
     --
     -- >>> settingsTimeout defaultSettings
     -- 30
@@ -20,17 +21,17 @@ data Settings = Settings
     , settingsSlowlorisSize :: Int
     -- ^ If the size of receiving data is less than or equal,
     --   the timeout is not reset.
-    --   (All)
+    --   ('runTLS' and 'runTLSWithSocket' only)
     --
     -- >>> settingsSlowlorisSize defaultSettings
     -- 50
     , settingsReadBufferSize :: Int
-    -- ^ When the size of a read buffer is lower than this limit, the buffer is thrown awany (and is eventually freed). Then a new buffer is allocated. (All)
+    -- ^ The allocation size for a read buffer.  (All)
     --
     -- >>> settingsReadBufferSize defaultSettings
     -- 16384
     , settingsReadBufferLowerLimit :: Int
-    -- ^  The allocation size for a read buffer.  (All)
+    -- ^ When the size of a read buffer is lower than this limit, the buffer is thrown away (and is eventually freed). Then a new buffer is allocated. (All)
     --
     -- >>> settingsReadBufferLowerLimit defaultSettings
     -- 2048

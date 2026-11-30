@@ -71,8 +71,8 @@ orExpired io giveUp expired = do
 ----------------------------------------------------------------
 
 -- | Sending and receiving functions.
---   Tiemout is reset when they return.
---   One exception is the slowloris attach prevention.
+--   Timeout is reset when they return.
+--   One exception is the slowloris attack prevention.
 --   See 'settingsSlowlorisSize'.
 data IOBackend = IOBackend
     { send :: ByteString -> IO ()
@@ -82,7 +82,7 @@ data IOBackend = IOBackend
     --   returning what it gave as 'Left'.  Part of the data may have gone
     --   by then, so the connection is to be closed.
     --
-    --   @since 0.6.0
+    --   @since 0.5.7 (this type since 0.6.0)
     , sendMany :: [ByteString] -> IO ()
     -- ^ Sending many.
     , sendManyWith :: forall g. [ByteString] -> STM g -> IO (Either g ())
@@ -96,7 +96,7 @@ data IOBackend = IOBackend
     --   returning what it gave as 'Left'.  Part of a TLS record may have
     --   been read by then, so the connection is to be closed.
     --
-    --   @since 0.6.0
+    --   @since 0.5.7 (this type since 0.6.0)
     , requestSock :: Socket
     -- ^ The socket for the request
     , mySockAddr :: SockAddr
