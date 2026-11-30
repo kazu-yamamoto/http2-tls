@@ -40,6 +40,8 @@
   [#55](https://github.com/kazu-yamamoto/http2-tls/pull/55)
 * util: report an IOException in one line
   [#56](https://github.com/kazu-yamamoto/http2-tls/pull/56)
+* Server: runTLSStoppable and runTLSWithSocketStoppable
+  [#57](https://github.com/kazu-yamamoto/http2-tls/pull/57)
 
 ## 0.5.9
 
