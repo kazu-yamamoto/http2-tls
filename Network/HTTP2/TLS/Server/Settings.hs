@@ -4,7 +4,7 @@ import Network.Control
 import Network.Socket (Socket, unsafeClose)
 import Network.TLS (SessionManager, defaultKeyLogger, noSessionManager)
 
--- Server settings type.
+-- | Server settings type.  Durations here are in seconds.
 data Settings = Settings
     { settingsTimeout :: Int
     -- ^ Timeout in seconds. Non-positive values mean no timeout.
@@ -106,8 +106,9 @@ data Settings = Settings
     , settingsClose :: Socket -> IO ()
     -- ^ Closing a connection served by 'runTLS' or 'runTLSWithSocket',
     --   which do not know the protocol on top: a graceful close, say
-    --   @\\s -> 'unsafeGracefulClose' s 5000@, for one whose server may
-    --   close while the peer is still sending.  The entry points which run
+    --   @\\s -> 'unsafeGracefulClose' s 5000@ (in milliseconds, as network
+    --   takes it), for one whose server may close while the peer is still
+    --   sending.  The entry points which run
     --   HTTP\/2 close gracefully themselves.  The default, 'unsafeClose',
     --   is for an action which leaves no thread waiting on the socket.
     --

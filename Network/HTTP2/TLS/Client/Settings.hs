@@ -23,7 +23,7 @@ import Network.TLS (
     noSessionManager,
  )
 
--- Client settings type.
+-- | Client settings type.  Durations here are in seconds.
 data Settings = Settings
     { settingsKeyLogger :: String -> IO ()
     -- ^ Key logger (TLS and H2)
