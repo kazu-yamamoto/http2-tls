@@ -42,6 +42,8 @@
   [#56](https://github.com/kazu-yamamoto/http2-tls/pull/56)
 * Server: runTLSStoppable and runTLSWithSocketStoppable
   [#57](https://github.com/kazu-yamamoto/http2-tls/pull/57)
+* tcpIOBackend sends with sendMany; export sendManyWith
+  [#58](https://github.com/kazu-yamamoto/http2-tls/pull/58)
 
 ## 0.5.9
 
