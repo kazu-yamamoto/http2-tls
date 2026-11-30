@@ -12,6 +12,7 @@ import System.Environment
 import System.Exit
 import Text.Read (readMaybe)
 
+import Common
 import Server
 import Signal
 
@@ -72,7 +73,7 @@ usage :: String
 usage = "Usage: h2-server [OPTION] <addr> <port>"
 
 main :: IO ()
-main = do
+main = reportingIOErrors $ do
     args <- getArgs
     (Options{..}, ips) <- serverOpts args
     (host, port) <- case ips of

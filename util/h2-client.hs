@@ -19,6 +19,7 @@ import Text.Read (readMaybe)
 import Network.HTTP2.Client (Path)
 
 import Client
+import Common
 import Monitor
 import Signal
 
@@ -101,7 +102,7 @@ clientOpts argv =
         (_, _, errs) -> showUsageAndExit $ concat errs
 
 main :: IO ()
-main = do
+main = reportingIOErrors $ do
     args <- getArgs
     (opts, ips) <- clientOpts args
     (host, port, paths) <- case ips of
