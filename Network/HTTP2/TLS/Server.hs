@@ -46,6 +46,7 @@ module Network.HTTP2.TLS.Server (
     send,
     sendWith,
     sendMany,
+    sendManyWith,
     recv,
     recvWith,
     requestSock,

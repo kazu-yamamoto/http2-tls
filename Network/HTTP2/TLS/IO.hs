@@ -175,7 +175,7 @@ tcpIOBackend Settings{..} wd sock = do
         IOBackend
             { send = \bs -> sendTCPWith sock bs expired >>= orTimeout
             , sendWith = \bs giveUp -> orExpired (sendTCPWith sock bs) giveUp expired
-            , sendMany = \_ -> return ()
+            , sendMany = \bss -> sendTCPWith sock (BS.concat bss) expired >>= orTimeout
             , sendManyWith = \bss giveUp ->
                 orExpired (sendTCPWith sock $ BS.concat bss) giveUp expired
             , recv = recvWith' expired >>= orTimeout
