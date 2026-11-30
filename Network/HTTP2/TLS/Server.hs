@@ -238,7 +238,7 @@ run' settings0@Settings{..} goAway server IOBackend{..} =
     E.bracket
         (allocConfigForServer settings0 send sendWith recv recvWith mySockAddr peerSockAddr)
         freeConfigForServer
-        (\conf -> H2Server.runWith goAway sconf conf server)
+        (\conf -> H2Server.runGracefully sconf conf server goAway)
   where
     sconf =
         defaultServerConfig
@@ -275,7 +275,7 @@ runIO' settings0@Settings{..} goAway action IOBackend{..} =
     E.bracket
         (allocConfigForServer settings0 send sendWith recv recvWith mySockAddr peerSockAddr)
         freeConfigForServer
-        (\conf -> H2I.runIOWith goAway sconf conf action)
+        (\conf -> H2I.runIOGracefully sconf conf action goAway)
   where
     sconf =
         defaultServerConfig
