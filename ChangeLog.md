@@ -34,6 +34,8 @@
   [#52](https://github.com/kazu-yamamoto/http2-tls/pull/52)
 * Rename giving-up runners to *With
   [#53](https://github.com/kazu-yamamoto/http2-tls/pull/53)
+* util: common signals, exit codes and options
+  [#54](https://github.com/kazu-yamamoto/http2-tls/pull/54)
 
 ## 0.5.9
 
