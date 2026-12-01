@@ -60,6 +60,8 @@
   [#60](https://github.com/kazu-yamamoto/http2-tls/pull/60)
 * Pin hs-tls 6b3f9e40
   [#61](https://github.com/kazu-yamamoto/http2-tls/pull/61)
+* util: exit 1 on the second Ctrl-C on Windows; doc fixes
+  [#62](https://github.com/kazu-yamamoto/http2-tls/pull/62)
 
 ## 0.5.9
 
