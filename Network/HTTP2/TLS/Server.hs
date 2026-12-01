@@ -225,21 +225,21 @@ runTLSWithSocket' h2 settings0 creds s alpn action = do
   where
     params = getServerParams settings0 creds alpn
 
--- | Running an HTTP\/2 client over TLS (over TCP).
+-- | Running an HTTP\/2 server over TLS (over TCP).
 --   ALPN is "h2".
 run :: Settings -> Credentials -> HostName -> PortNumber -> Server -> IO ()
 run settings0 creds host port server = do
     (settings, goAway) <- goingAway settings0
     runTLS' True (byHTTP2 settings) creds host port "h2" $ \b _ -> run' settings goAway server b
 
--- | Running an HTTP\/2 client over TLS (over TCP).
+-- | Running an HTTP\/2 server over TLS (over TCP).
 --   ALPN is "h2".
 runWithSocket :: Settings -> Credentials -> Socket -> Server -> IO ()
 runWithSocket settings0 creds s server = do
     (settings, goAway) <- goingAway settings0
     runTLSWithSocket' True (byHTTP2 settings) creds s "h2" $ \b _ -> run' settings goAway server b
 
--- | Running an HTTP\/2 client over TCP.
+-- | Running an HTTP\/2 server over TCP.
 runH2C :: Settings -> HostName -> PortNumber -> Server -> IO ()
 runH2C settings0 host port server = do
     (settings, goAway) <- goingAway settings0
@@ -253,7 +253,7 @@ runH2C settings0 host port server = do
             handOver wd
             run' settings goAway server iobackend
 
--- | Running an HTTP\/2 client over TCP.
+-- | Running an HTTP\/2 server over TCP.
 runH2CWithSocket :: Settings -> Socket -> Server -> IO ()
 runH2CWithSocket settings0 s server = do
     (settings, goAway) <- goingAway settings0

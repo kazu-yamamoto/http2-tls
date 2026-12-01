@@ -137,8 +137,9 @@ runTLSWithConfig cliconf settings serverName port alpn action =
 --   connecting, the TLS handshake, and what the action sends and
 --   receives.  What the action gave is returned as 'Left'.  An action
 --   already done by then is not given up on.
---   Resolving the host name cannot be given up on.  The 'STM' action
---   must keep succeeding once it has.
+--   Resolving the host name and loading the system certificate store
+--   cannot be given up on.  The 'STM' action must keep succeeding once
+--   it has.
 --
 --   @since 0.6.0
 runTLSWith
@@ -205,8 +206,9 @@ runWithConfig cliconf settings serverName port client =
 --   connecting, the TLS handshake, and the HTTP\/2 connection, which is
 --   closed with a GOAWAY of NO_ERROR.  What the action gave is returned
 --   as 'Left'.  A client already done by then is not given up on.
---   Resolving the host name cannot be given up on.  The 'STM' action
---   must keep succeeding once it has.
+--   Resolving the host name and loading the system certificate store
+--   cannot be given up on.  The 'STM' action must keep succeeding once
+--   it has.
 --
 --   @since 0.6.0
 runWith
@@ -382,8 +384,6 @@ getClientParams Settings{..} sni port alpn = do
                 , sharedCAStore = caStore
                 , sharedSessionManager = settingsSessionManager
                 }
-    -- RFC 4366 mandates UTF-8 for SNI
-    -- <https://datatracker.ietf.org/doc/html/rfc4366#section-3.1>
     return
         (defaultParamsClient sni (BS.C8.pack $ show port))
             { clientSupported = supported
