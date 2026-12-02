@@ -62,6 +62,8 @@
   [#61](https://github.com/kazu-yamamoto/http2-tls/pull/61)
 * util: exit 1 on the second Ctrl-C on Windows; doc fixes
   [#62](https://github.com/kazu-yamamoto/http2-tls/pull/62)
+* h2-client: run threads with ThreadManager instead of async.
+  [#63](https://github.com/kazu-yamamoto/http2-tls/pull/63)
 
 ## 0.5.9
 
