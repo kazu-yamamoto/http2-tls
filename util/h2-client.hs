@@ -4,7 +4,6 @@
 
 module Main where
 
-import Control.Concurrent
 import Control.Concurrent.STM
 import Control.Monad
 import qualified Data.ByteString.Char8 as C8
@@ -112,59 +111,59 @@ main = reportingIOErrors $ do
         h : p : ps -> return (h, read p, C8.pack <$> ps)
     timeout <-
         maybe (showUsageAndExit "--timeout takes seconds") return $ optTimeout opts
-    when (optMonitor opts) $ void $ forkIO $ monitor $ threadDelay 1000000
-    ref <- newIORef Nothing
-    let keylog = case optKeyLogFile opts of
-            Nothing -> settingsKeyLogger defaultSettings
-            Just file -> \msg -> appendFile file (msg ++ "\n")
-        settings =
-            defaultSettings
-                { settingsValidateCert = optValidate opts
-                , settingsKeyLogger = keylog
-                , settingsSessionManager = sessionRef ref
-                }
-    -- The first Ctrl-C gives up, closing the connection with GOAWAY;
-    -- a second one ends the process.
-    interrupted <- newTVarIO False
-    onInterrupt $ atomically $ writeTVar interrupted True
-    let interrupt = readTVar interrupted >>= check
-        go settings' = do
-            limit <-
-                if optInteractive opts
-                    then return retry
-                    else deadline timeout
-            r <-
-                runWith
-                    (defaultClientConfig settings' $ defaultAuthority host)
-                    settings'
-                    host
-                    port
-                    (client' opts paths)
-                    ((Interrupted <$ interrupt) `orElse` (TimedOut <$ limit))
-            case r of
-                Right () -> return ()
-                Left TimedOut -> do
-                    putStrLn "Gave up: timeout"
-                    exitWith $ ExitFailure 124
-                Left Interrupted -> do
-                    putStrLn "Gave up: interrupted"
-                    exitWith $ ExitFailure 130
-    go settings
-    when (optResumption opts || opt0RTT opts) $ do
-        mr <- readIORef ref
-        case mr of
-            Nothing -> do
-                putStrLn "No session data"
-                exitFailure
-            _ -> do
-                let settings2 =
-                        defaultSettings
-                            { settingsValidateCert = optValidate opts
-                            , settingsKeyLogger = keylog
-                            , settingsWantSessionResume = mr
-                            , settingsUseEarlyData = opt0RTT opts
-                            }
-                go settings2
+    withMonitor (optMonitor opts) $ do
+        ref <- newIORef Nothing
+        let keylog = case optKeyLogFile opts of
+                Nothing -> settingsKeyLogger defaultSettings
+                Just file -> \msg -> appendFile file (msg ++ "\n")
+            settings =
+                defaultSettings
+                    { settingsValidateCert = optValidate opts
+                    , settingsKeyLogger = keylog
+                    , settingsSessionManager = sessionRef ref
+                    }
+        -- The first Ctrl-C gives up, closing the connection with GOAWAY;
+        -- a second one ends the process.
+        interrupted <- newTVarIO False
+        onInterrupt $ atomically $ writeTVar interrupted True
+        let interrupt = readTVar interrupted >>= check
+            go settings' = do
+                limit <-
+                    if optInteractive opts
+                        then return retry
+                        else deadline timeout
+                r <-
+                    runWith
+                        (defaultClientConfig settings' $ defaultAuthority host)
+                        settings'
+                        host
+                        port
+                        (client' opts paths)
+                        ((Interrupted <$ interrupt) `orElse` (TimedOut <$ limit))
+                case r of
+                    Right () -> return ()
+                    Left TimedOut -> do
+                        putStrLn "Gave up: timeout"
+                        exitWith $ ExitFailure 124
+                    Left Interrupted -> do
+                        putStrLn "Gave up: interrupted"
+                        exitWith $ ExitFailure 130
+        go settings
+        when (optResumption opts || opt0RTT opts) $ do
+            mr <- readIORef ref
+            case mr of
+                Nothing -> do
+                    putStrLn "No session data"
+                    exitFailure
+                _ -> do
+                    let settings2 =
+                            defaultSettings
+                                { settingsValidateCert = optValidate opts
+                                , settingsKeyLogger = keylog
+                                , settingsWantSessionResume = mr
+                                , settingsUseEarlyData = opt0RTT opts
+                                }
+                    go settings2
 
 sessionRef :: IORef (Maybe (SessionID, SessionData)) -> SessionManager
 sessionRef ref =

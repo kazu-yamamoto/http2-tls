@@ -65,7 +65,6 @@ executable h2-client
     ghc-options:        -Wall -threaded -rtsopts
     build-depends:
         base >=4.9 && <5,
-        async,
         bytestring,
         case-insensitive,
         http-semantics,
@@ -73,6 +72,7 @@ executable h2-client
         http2,
         http2-tls,
         stm,
+        time-manager,
         tls,
         unix-time
 
