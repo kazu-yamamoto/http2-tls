@@ -4,16 +4,18 @@
 
 module Client where
 
-import Control.Concurrent.Async
+import Control.Concurrent.STM
 import qualified Control.Exception as E
 import Control.Monad
 import Data.ByteString (ByteString)
 import qualified Data.ByteString.Char8 as C8
+import Data.Maybe (isJust)
 import Data.UnixTime
 import Foreign.C.Types
 import Network.HTTP.Types
 import System.IO
 import System.IO.Error (isEOFError)
+import qualified System.ThreadManager as T
 import Text.Printf
 
 import Network.HTTP2.Client
@@ -39,10 +41,24 @@ client Options{..} paths sendRequest _aux = do
     let cli
             | optPerformance /= 0 = clientPF optPerformance sendRequest
             | otherwise = clientNReqs optNumOfReqs sendRequest
-    ex <- E.try $ mapConcurrently_ cli paths
+    ex <- E.try $ mapConcurrentlyManaged_ cli paths
     case ex of
         Right () -> return ()
         Left e -> print (e :: HTTP2Error)
+
+-- | Like 'mapConcurrently_' of async: the first failure is thrown, and the
+--   threads still running are killed by the manager.
+mapConcurrentlyManaged_ :: (a -> IO ()) -> [a] -> IO ()
+mapConcurrentlyManaged_ f xs = T.withThreadManager 1000000 $ \mgr -> do
+    ms <- mapM (T.forkManagedResult mgr "h2 client request" . f) xs
+    r <- atomically $ do
+        rs <- mapM T.pollManagedSTM ms
+        case [e | Just (Left e) <- rs] of
+            e : _ -> return $ Left e
+            []
+                | all isJust rs -> return $ Right ()
+                | otherwise -> retry
+    either E.throwIO return r
 
 clientNReqs :: Int -> SendRequest -> Path -> IO ()
 clientNReqs n0 sendRequest path = do
