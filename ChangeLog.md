@@ -11,7 +11,7 @@
 * `runTLS` and `runTLSWithSocket` hand what they run an `IOBackend` and
   nothing else; the `TimeManager` that was passed with it reached
   nothing that reads it any more.
-* Requires `http2` with `confTimeout` and `time-manager` 0.5.3.
+* Requires `http2` 5.5, `network-run` 0.9, `time-manager` 0.5.3 and `tls` 2.7.
 * Breaking changes:
   * `settingsUnsafeClose` is replaced by `settingsClose`.
   * `settingsOpenClientSocket` is now
@@ -22,8 +22,34 @@
     and `mkBackend` change their types; `timeoutIOBackend` and `gaveUp`
     are removed; `mkBackend`, `tcpIOBackend`, `watchedIOBackend` and
     `TLSBackend` are not exported.
+* Supervise connections with time-manager's watchdog
+  [#30](https://github.com/kazu-yamamoto/http2-tls/pull/30)
+* Let a client give up on its connection
+  [#31](https://github.com/kazu-yamamoto/http2-tls/pull/31)
 * Give up a client with a result, and take the STM action last.
   [#32](https://github.com/kazu-yamamoto/http2-tls/pull/32)
+* Follow the http2 Config whose reads give up with Left
+  [#33](https://github.com/kazu-yamamoto/http2-tls/pull/33)
+* Let the TLS backend give up on a receive for bye
+  [#34](https://github.com/kazu-yamamoto/http2-tls/pull/34)
+* Use WinIO on Windows for the tools, and pin tls-session-manager with tls
+  [#35](https://github.com/kazu-yamamoto/http2-tls/pull/35)
+* Use WinIO on Windows only with a GHC network 4 supports
+  [#36](https://github.com/kazu-yamamoto/http2-tls/pull/36)
+* Take tls 2.6 from Hackage
+  [#37](https://github.com/kazu-yamamoto/http2-tls/pull/37)
+* Keep the watchdog for raw TLS actions, and limit an http2 client's give-up to the handshake
+  [#38](https://github.com/kazu-yamamoto/http2-tls/pull/38)
+* Let settingsTimeout cover a client's connecting and handshake
+  [#39](https://github.com/kazu-yamamoto/http2-tls/pull/39)
+* Hand runIO's connection over to http2, and take close_notify as best effort
+  [#40](https://github.com/kazu-yamamoto/http2-tls/pull/40)
+* Throw the watchdog's last resort as an asynchronous exception of its own
+  [#41](https://github.com/kazu-yamamoto/http2-tls/pull/41)
+* Close an HTTP/2 connection gracefully, and others as the caller says
+  [#42](https://github.com/kazu-yamamoto/http2-tls/pull/42)
+* Give up a TLS handshake once the server is told to stop
+  [#43](https://github.com/kazu-yamamoto/http2-tls/pull/43)
 * Give up through tls's handshakeWith, recvDataWith, sendDataWith and byeWith.
   [#44](https://github.com/kazu-yamamoto/http2-tls/pull/44)
 * Require tls 2.6.4, now released.
@@ -64,6 +90,13 @@
   [#62](https://github.com/kazu-yamamoto/http2-tls/pull/62)
 * h2-client: run threads with ThreadManager instead of async.
   [#63](https://github.com/kazu-yamamoto/http2-tls/pull/63)
+* Take http2, network-run, time-manager and tls from Hackage
+  [#64](https://github.com/kazu-yamamoto/http2-tls/pull/64)
+
+## 0.5.10
+
+* Build with tls 2.6, whose early data sizes are `Word32`.
+* Allow crypton-x509-validation 1.11.
 
 ## 0.5.9
 
