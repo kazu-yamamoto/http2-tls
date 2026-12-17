@@ -4,6 +4,7 @@
 
 module Main (main) where
 
+import Control.Monad (mfilter)
 import Network.HTTP2.TLS.Server
 import Network.TLS (Credentials (..), credentialLoadX509)
 import Network.TLS.SessionTicket
@@ -36,8 +37,8 @@ options =
     , Option
         ['G']
         ["grace"]
-        (ReqArg (\n o -> o{optGrace = Just $ readMaybe n}) "<seconds>")
-        "on a stop, kill connections still there after this (default: wait)"
+        (ReqArg (\n o -> o{optGrace = mfilter (>= 0) $ readMaybe n}) "<seconds>")
+        "wait for connections after a stop (0: close at once, default: 30)"
     ]
 
 showUsageAndExit :: String -> IO a
@@ -56,7 +57,7 @@ data Options = Options
     { optKeyLogFile :: Maybe FilePath
     , optCertFile :: FilePath
     , optKeyFile :: FilePath
-    , optGrace :: Maybe (Maybe Int)
+    , optGrace :: Maybe Int
     }
     deriving (Show)
 
@@ -66,7 +67,7 @@ defaultOptions =
         { optKeyLogFile = Nothing
         , optCertFile = "servercert.pem"
         , optKeyFile = "serverkey.pem"
-        , optGrace = Nothing
+        , optGrace = Just 30
         }
 
 usage :: String
@@ -79,10 +80,7 @@ main = reportingIOErrors $ do
     (host, port) <- case ips of
         [h, p] -> return (h, p)
         _ -> showUsageAndExit usage
-    grace <- case optGrace of
-        Nothing -> return Nothing
-        Just Nothing -> showUsageAndExit "--grace takes seconds"
-        Just g -> return g
+    grace <- maybe (showUsageAndExit "--grace takes seconds") return optGrace
     cred@(!_cc, !_priv) <-
         credentialLoadX509 optCertFile optKeyFile >>= either showUsageAndExit return
     sm <- newSessionTicketManager defaultConfig
@@ -94,7 +92,7 @@ main = reportingIOErrors $ do
                 { settingsKeyLogger = keylog
                 , settingsSessionManager = sm
                 , settingsEarlyDataSize = 4096
-                , settingsGracefulShutdownTimeout = grace
+                , settingsGracefulShutdownTimeout = Just grace
                 , settingsInstallShutdownHandler = onInterrupt
                 }
         creds = Credentials [cred]
