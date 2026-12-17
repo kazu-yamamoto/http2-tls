@@ -31,7 +31,8 @@ data Options = Options
     , optValidate :: Bool
     , optResumption :: Bool
     , opt0RTT :: Bool
-    , optTimeout :: Maybe Int
+    , optTimeout :: Int
+    , optIdleTimeout :: Int
     }
     deriving (Show)
 
@@ -41,10 +42,7 @@ client Options{..} paths sendRequest _aux = do
     let cli
             | optPerformance /= 0 = clientPF optPerformance sendRequest
             | otherwise = clientNReqs optNumOfReqs sendRequest
-    ex <- E.try $ mapConcurrentlyManaged_ cli paths
-    case ex of
-        Right () -> return ()
-        Left e -> print (e :: HTTP2Error)
+    mapConcurrentlyManaged_ cli paths
 
 -- | Like 'mapConcurrently_' of async: the first failure is thrown, and the
 --   threads still running are killed by the manager.

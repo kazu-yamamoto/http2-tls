@@ -1,5 +1,10 @@
 # Revision history for http2-tls
 
+## 0.6.1
+
+* util: follow the util program spec.
+  [#65](https://github.com/kazu-yamamoto/http2-tls/pull/65)
+
 ## 0.6.0
 
 * The timeout of a connection is now the watchdog of `time-manager`
