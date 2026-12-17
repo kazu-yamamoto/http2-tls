@@ -34,6 +34,7 @@ defaultOptions =
         , optResumption = False
         , opt0RTT = False
         , optTimeout = Just 30
+        , optIdleTimeout = Just 30
         }
 
 usage :: String
@@ -85,7 +86,12 @@ options =
         ['T']
         ["timeout"]
         (ReqArg (\n o -> o{optTimeout = readMaybe n}) "<seconds>")
-        "give up on each connection after this, except in interactive mode (default 30, none with 0)"
+        "give up a connection after this (0: never, default: 30; not with -i)"
+    , Option
+        ['I']
+        ["idle-timeout"]
+        (ReqArg (\n o -> o{optIdleTimeout = mfilter (>= 0) $ readMaybe n}) "<seconds>")
+        "give up a connection idle for this (0: never, default: 30)"
     ]
 
 showUsageAndExit :: String -> IO a
@@ -111,6 +117,8 @@ main = reportingIOErrors $ do
         h : p : ps -> return (h, read p, C8.pack <$> ps)
     timeout <-
         maybe (showUsageAndExit "--timeout takes seconds") return $ optTimeout opts
+    idle <-
+        maybe (showUsageAndExit "--idle-timeout takes seconds") return $ optIdleTimeout opts
     withMonitor (optMonitor opts) $ do
         ref <- newIORef Nothing
         let keylog = case optKeyLogFile opts of
@@ -121,6 +129,7 @@ main = reportingIOErrors $ do
                     { settingsValidateCert = optValidate opts
                     , settingsKeyLogger = keylog
                     , settingsSessionManager = sessionRef ref
+                    , settingsTimeout = idle
                     }
         -- The first Ctrl-C gives up, closing the connection with GOAWAY;
         -- a second one ends the process.
@@ -162,6 +171,7 @@ main = reportingIOErrors $ do
                                 , settingsKeyLogger = keylog
                                 , settingsWantSessionResume = mr
                                 , settingsUseEarlyData = opt0RTT opts
+                                , settingsTimeout = idle
                                 }
                     go settings2
 

@@ -32,6 +32,7 @@ data Options = Options
     , optResumption :: Bool
     , opt0RTT :: Bool
     , optTimeout :: Maybe Int
+    , optIdleTimeout :: Maybe Int
     }
     deriving (Show)
 
