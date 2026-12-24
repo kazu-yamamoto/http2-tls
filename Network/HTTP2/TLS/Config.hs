@@ -88,7 +88,7 @@ allocConfigForClient
     -> SockAddr
     -> IO Config
 allocConfigForClient tout send sendWith recv recvWith mysa peersa = do
-    let wbufsiz = 4096 -- fixme
+    let wbufsiz = settingsSendBufferSize defaultSettings
     buf <- mallocBytes wbufsiz
     (recvN, recvNWith) <- makeRecvNs recv recvWith
     let config =
