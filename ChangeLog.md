@@ -14,6 +14,8 @@
   [#69](https://github.com/kazu-yamamoto/http2-tls/pull/69)
 * Client: handle the port of the authority
   [#70](https://github.com/kazu-yamamoto/http2-tls/pull/70)
+* Client: try every address of the server
+  [#72](https://github.com/kazu-yamamoto/http2-tls/pull/72)
 
 ## 0.6.0
 
