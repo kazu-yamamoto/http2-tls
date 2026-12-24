@@ -120,9 +120,11 @@ data Settings = Settings
     --   TLS handshake, a broken HTTP\/2 connection or what the action of
     --   'runTLS' throws, and with the peer if it is known.  It is for
     --   reporting only: what it throws is discarded.  A connection closed
-    --   by the peer or for being idle under HTTP\/2 is not reported, nor is
-    --   what a 'Network.HTTP2.Server.Server' throws, which GHC's handler of
-    --   uncaught exceptions is given.  The default does nothing.
+    --   by the peer or for being idle under HTTP\/2 is not reported, but one
+    --   closed by the peer before it has read everything sent may be, as a
+    --   reset.  Nor is what a 'Network.HTTP2.Server.Server' throws, which
+    --   GHC's handler of uncaught exceptions is given.  The default does
+    --   nothing.
     --
     --   @since 0.6.1
     }

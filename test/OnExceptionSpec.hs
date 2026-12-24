@@ -3,9 +3,11 @@
 -- | 'S.settingsOnException' of a server.
 module OnExceptionSpec (spec) where
 
+import Control.Concurrent (threadDelay)
 import Control.Concurrent.STM
 import qualified Control.Exception as E
 import Control.Monad
+import qualified Data.ByteString as BS
 import Network.HTTP.Types
 import qualified Network.HTTP2.Client as H2
 import qualified Network.HTTP2.Server as H2S
@@ -56,8 +58,14 @@ spec = describe "settingsOnException" $ do
     it "is not called for a connection which ends normally" $
         reported (\s c sock -> S.runWithSocket s c sock hello) $ \port next -> do
             C.run settings host port $ \sendRequest _ ->
-                sendRequest (H2.requestNoBody methodGet "/" []) $ \rsp ->
+                sendRequest (H2.requestNoBody methodGet "/" []) $ \rsp -> do
                     H2.responseStatus rsp `shouldBe` Just ok200
+                    -- Closing with something unread would be a reset.
+                    let readAll = do
+                            bs <- H2.getResponseBodyChunk rsp
+                            unless (BS.null bs) readAll
+                    readAll
+                    threadDelay 100000
             timeout 300000 next >>= maybe (return ()) (expectationFailure . show)
   where
     hello _ _ sendResponse = sendResponse (H2S.responseBuilder ok200 [] "Hello") []
