@@ -8,6 +8,8 @@
   [#66](https://github.com/kazu-yamamoto/http2-tls/pull/66)
 * Server: refuse a client which does not negotiate h2 with ALPN
   [#67](https://github.com/kazu-yamamoto/http2-tls/pull/67)
+* Client: keep settingsTimeout after the handshake of runTLS
+  [#68](https://github.com/kazu-yamamoto/http2-tls/pull/68)
 
 ## 0.6.0
 

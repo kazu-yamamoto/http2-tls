@@ -149,7 +149,7 @@ runTLS' h2 settings0 creds host port alpn action = do
         (Just host)
         (show port)
         $ \sock -> supervising settings $ \wd -> do
-            backend <- mkBackend settings wd retry sock
+            backend <- mkBackend settings wd (return ()) retry sock
             ctx <- contextNew backend params
             -- Given up on once the server is told to stop, and nothing
             -- after it: what the connection does next is its protocol's to
@@ -208,7 +208,7 @@ runTLSWithSocket' h2 settings0 creds s alpn action = do
         (tcpSettings settings)
         s
         $ \sock -> supervising settings $ \wd -> do
-            backend <- mkBackend settings wd retry sock
+            backend <- mkBackend settings wd (return ()) retry sock
             ctx <- contextNew backend params
             -- Given up on once the server is told to stop, and nothing
             -- after it: what the connection does next is its protocol's to

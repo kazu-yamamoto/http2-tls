@@ -222,11 +222,16 @@ onEOF eof e
 -- | Everything gives up once the watchdog has given up on the connection,
 --   which is how the TLS handshake is timed out, or the 'STM' action has
 --   succeeded.  'RecvWith' and 'SendWith' also give up on what tls says.
-mkBackend :: Settings -> TLSWatchdog -> STM () -> Socket -> IO TLSBackend
-mkBackend settings wd giveUpAll sock = do
+--   The 'IO' action runs whenever something was sent or received.
+mkBackend
+    :: Settings -> TLSWatchdog -> IO () -> STM () -> Socket -> IO TLSBackend
+mkBackend settings wd moved giveUpAll sock = do
     let expired = timedOutSTM wd `orElse` giveUpAll
-        send' bs = sendTCPWith sock bs expired >>= orTimeout
-        sendWith' = SendWith $ \bs stop -> orExpired (sendTCPWith sock bs) stop expired
+        send' bs = sendTCPWith sock bs expired >>= orTimeout >> moved
+        sendWith' = SendWith $ \bs stop -> do
+            r <- orExpired (sendTCPWith sock bs) stop expired
+            when (isRight r) moved
+            return r
     recvWith' <- mkRecvTCPWith settings sock
     -- What the caller of 'RecvWith' gives up on, during its call.
     stopRef <- newIORef Nothing
@@ -234,7 +239,7 @@ mkBackend settings wd giveUpAll sock = do
             stop <- maybe retry id <$> readIORef stopRef
             r <- recvWith' $ (True <$ stop) `orElse` (False <$ expired)
             case r of
-                Right bs -> return bs
+                Right bs -> moved >> return bs
                 -- Given up on by the caller of 'RecvWith', which sees it.
                 Left True -> return ""
                 Left False -> E.throwIO ConnectionIsTimeout
