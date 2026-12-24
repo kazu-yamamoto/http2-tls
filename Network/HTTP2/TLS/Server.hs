@@ -158,6 +158,7 @@ runTLS' h2 settings0 creds host port alpn action = do
             case handshaken of
                 Left () -> close sock
                 Right () -> do
+                    when h2 $ requireH2 ctx `E.onException` byeGivingUp ctx
                     iobackend <- watchedIOBackend wd settings <$> tlsIOBackend ctx sock
                     -- The http2 library supervises the connection from here
                     -- with a watchdog of its own.
@@ -216,6 +217,7 @@ runTLSWithSocket' h2 settings0 creds s alpn action = do
             case handshaken of
                 Left () -> close sock
                 Right () -> do
+                    when h2 $ requireH2 ctx `E.onException` byeGivingUp ctx
                     iobackend <- watchedIOBackend wd settings <$> tlsIOBackend ctx sock
                     -- The http2 library supervises the connection from here
                     -- with a watchdog of its own.
@@ -226,14 +228,14 @@ runTLSWithSocket' h2 settings0 creds s alpn action = do
     params = getServerParams settings0 creds alpn
 
 -- | Running an HTTP\/2 server over TLS (over TCP).
---   ALPN is "h2".
+--   ALPN is "h2", and a client which does not offer it is refused.
 run :: Settings -> Credentials -> HostName -> PortNumber -> Server -> IO ()
 run settings0 creds host port server = do
     (settings, goAway) <- goingAway settings0
     runTLS' True (byHTTP2 settings) creds host port "h2" $ \b _ -> run' settings goAway server b
 
 -- | Running an HTTP\/2 server over TLS (over TCP).
---   ALPN is "h2".
+--   ALPN is "h2", and a client which does not offer it is refused.
 runWithSocket :: Settings -> Credentials -> Socket -> Server -> IO ()
 runWithSocket settings0 creds s server = do
     (settings, goAway) <- goingAway settings0

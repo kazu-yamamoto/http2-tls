@@ -58,7 +58,7 @@ module Network.HTTP2.TLS.Client (
 
 import Control.Concurrent.STM (STM, atomically, orElse, retry)
 import qualified Control.Exception as E
-import Control.Monad (unless, void, when)
+import Control.Monad (void, when)
 import Data.ByteString (ByteString)
 import qualified Data.ByteString.Char8 as BS.C8
 import Data.Maybe (fromMaybe, maybeToList)
@@ -303,19 +303,6 @@ handshakeWithin wd ctx giveUp = do
                 then E.throwIO H2Client.ConnectionIsTimeout
                 else E.throwIO (e :: TLSException)
     either (\_ -> E.throwIO GivenUp) return r
-
--- | HTTP\/2 over TLS must be negotiated (RFC 9113, 3.3), and on a resumed
---   connection again (RFC 7301, 3.1).  With early data, the server has not
---   answered yet: tls checks it, see 'onlyH2EarlyData'.
-requireH2 :: Context -> IO ()
-requireH2 ctx = do
-    early <- isEarlyDataOffered ctx
-    unless early $ do
-        malpn <- getNegotiatedProtocol ctx
-        when (malpn /= Just "h2") $
-            E.throwIO $
-                HandshakeFailed $
-                    Error_Protocol "server did not select h2 with ALPN" NoApplicationProtocol
 
 -- | Early data only for sessions of h2: if it is rejected, tls fails unless
 --   the protocol negotiated is the one of the session.

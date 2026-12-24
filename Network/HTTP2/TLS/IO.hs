@@ -7,7 +7,7 @@ module Network.HTTP2.TLS.IO where
 
 import Control.Concurrent.STM
 import qualified Control.Exception as E
-import Control.Monad (when)
+import Control.Monad (unless, when)
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy as LBS
@@ -267,6 +267,19 @@ instance HasBackend TLSBackend where
     getBackend (TLSBackend b _ _) = b
     getBackendRecvWith (TLSBackend _ r _) = Just r
     getBackendSendWith (TLSBackend _ _ s) = Just s
+
+-- | HTTP\/2 over TLS must be negotiated (RFC 9113, 3.3), and on a resumed
+--   connection again (RFC 7301, 3.1).  With a client's early data, the
+--   server has not answered yet: tls checks it instead.
+requireH2 :: Context -> IO ()
+requireH2 ctx = do
+    early <- isEarlyDataOffered ctx
+    unless early $ do
+        malpn <- getNegotiatedProtocol ctx
+        when (malpn /= Just "h2") $
+            E.throwIO $
+                HandshakeFailed $
+                    Error_Protocol "h2 is not negotiated with ALPN" NoApplicationProtocol
 
 -- | close_notify, as a last word, given up on after a second: handed over
 --   to http2, nothing else bounded it.

@@ -6,6 +6,8 @@
   [#65](https://github.com/kazu-yamamoto/http2-tls/pull/65)
 * Client: require h2 to be negotiated with ALPN
   [#66](https://github.com/kazu-yamamoto/http2-tls/pull/66)
+* Server: refuse a client which does not negotiate h2 with ALPN
+  [#67](https://github.com/kazu-yamamoto/http2-tls/pull/67)
 
 ## 0.6.0
 
