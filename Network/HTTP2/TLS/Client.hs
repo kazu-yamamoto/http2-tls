@@ -58,10 +58,10 @@ module Network.HTTP2.TLS.Client (
 
 import Control.Concurrent.STM (STM, atomically, orElse, retry)
 import qualified Control.Exception as E
-import Control.Monad (void)
+import Control.Monad (unless, void, when)
 import Data.ByteString (ByteString)
 import qualified Data.ByteString.Char8 as BS.C8
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, maybeToList)
 import Data.X509.CertificateStore (isEmptyCertificateStore)
 import Network.HTTP2.Client (Authority, Client, ClientConfig)
 import qualified Network.HTTP2.Client as H2Client
@@ -81,6 +81,8 @@ import Network.HTTP2.TLS.Watchdog (TLSWatchdog, handOver, newTLSWatchdog, superv
 ----------------------------------------------------------------
 -- Default API
 
+-- | Running an HTTP\/2 client over TLS (over TCP).  A server which does not
+--   select "h2" with ALPN is refused with 'HandshakeFailed'.
 run :: Settings -> HostName -> PortNumber -> Client a -> IO a
 run settings serverName port client =
     runWithConfig
@@ -177,13 +179,15 @@ runTLSWithBackend h2 cliconf settings@Settings{..} serverName port alpn giveUp a
     wd <- newTLSWatchdog $ microseconds settingsTimeout
     supervisedBy wd $
       runTCPClientWithSettings (tcpSettings settings giveUp wd) serverName (show port) $ \sock -> do
-        params <- getClientParams settings sni port alpn
+        params0 <- getClientParams settings sni port alpn
+        let params = if h2 then onlyH2EarlyData params0 else params0
         -- Without http2, the action uses the context as it is, so what
         -- it sends and receives gives up through the backend.
         backend <-
             mkBackend Server.defaultSettings wd (if h2 then retry else giveUp) sock
         ctx <- contextNew backend params
         handshakeWithin wd ctx giveUp
+        when h2 $ requireH2 ctx
         handOver wd
         iobackend <- tlsIOBackend ctx sock
         r <- action ctx iobackend
@@ -192,7 +196,8 @@ runTLSWithBackend h2 cliconf settings@Settings{..} serverName port alpn giveUp a
   where
     sni = fromMaybe (H2Client.authority cliconf) $ settingsServerNameOverride
 
--- | Running an HTTP\/2 client over TLS (over TCP).
+-- | Running an HTTP\/2 client over TLS (over TCP).  A server which does not
+--   select "h2" with ALPN is refused with 'HandshakeFailed'.
 runWithConfig
     :: ClientConfig -> Settings -> HostName -> PortNumber -> Client a -> IO a
 runWithConfig cliconf settings serverName port client =
@@ -298,6 +303,29 @@ handshakeWithin wd ctx giveUp = do
                 then E.throwIO H2Client.ConnectionIsTimeout
                 else E.throwIO (e :: TLSException)
     either (\_ -> E.throwIO GivenUp) return r
+
+-- | HTTP\/2 over TLS must be negotiated (RFC 9113, 3.3), and on a resumed
+--   connection again (RFC 7301, 3.1).  With early data, the server has not
+--   answered yet: tls checks it, see 'onlyH2EarlyData'.
+requireH2 :: Context -> IO ()
+requireH2 ctx = do
+    early <- isEarlyDataOffered ctx
+    unless early $ do
+        malpn <- getNegotiatedProtocol ctx
+        when (malpn /= Just "h2") $
+            E.throwIO $
+                HandshakeFailed $
+                    Error_Protocol "server did not select h2 with ALPN" NoApplicationProtocol
+
+-- | Early data only for sessions of h2: if it is rejected, tls fails unless
+--   the protocol negotiated is the one of the session.
+onlyH2EarlyData :: ClientParams -> ClientParams
+onlyH2EarlyData params =
+    params{clientUseEarlyData = clientUseEarlyData params && all isH2 sessions}
+  where
+    sessions =
+        clientWantSessionResumeList params ++ maybeToList (clientWantSessionResume params)
+    isH2 (_, sdata) = sessionALPN sdata == Just "h2"
 
 -- | Thrown inside once given up on, and turned into 'Left' outside.
 data GivenUp = GivenUp deriving (Show)

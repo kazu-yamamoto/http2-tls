@@ -33,7 +33,7 @@ jobs:
 
     env:
       cache-name: cabal-ghc
-      target-config: --disable-tests --disable-benchmarks
+      target-config: --test-show-details=streaming --enable-tests --disable-benchmarks
 
     steps:
     - run: git config --global core.autocrlf false
@@ -139,6 +139,9 @@ jobs:
     - name: Build
       id: build
       run: cabal build ${{ env.target-config }} all
+
+    - name: Run tests
+      run: cabal test ${{ env.target-config }} all
 
     - name: Run doctest
       if: ${{ runner.os == 'Linux' }}
