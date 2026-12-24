@@ -40,6 +40,7 @@ module Network.HTTP2.TLS.Server (
     settingsInstallShutdownHandler,
     settingsGracefulShutdownTimeout,
     settingsClose,
+    settingsOnException,
 
     -- * IO backend
     IOBackend,
@@ -357,6 +358,7 @@ tcpSettings settings =
         { TCP.settingsInstallShutdownHandler = settingsInstallShutdownHandler settings
         , TCP.settingsGracefulShutdownTimeout = settingsGracefulShutdownTimeout settings
         , TCP.settingsClose = settingsClose settings
+        , TCP.settingsOnException = settingsOnException settings
         }
 
 -- | For the entry points which run http2: closing gracefully, or the

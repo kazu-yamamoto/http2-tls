@@ -1,7 +1,8 @@
 module Network.HTTP2.TLS.Server.Settings where
 
+import Control.Exception (SomeException)
 import Network.Control
-import Network.Socket (Socket, unsafeClose)
+import Network.Socket (SockAddr, Socket, unsafeClose)
 import Network.TLS (SessionManager, defaultKeyLogger, noSessionManager)
 
 -- | Server settings type.  Durations here are in seconds.
@@ -114,6 +115,16 @@ data Settings = Settings
     --   is for an action which leaves no thread waiting on the socket.
     --
     --   @since 0.6.0
+    , settingsOnException :: Maybe SockAddr -> SomeException -> IO ()
+    -- ^ Called with what ends a connection by an exception, such as a failed
+    --   TLS handshake, a broken HTTP\/2 connection or what the action of
+    --   'runTLS' throws, and with the peer if it is known.  It is for
+    --   reporting only: what it throws is discarded.  A connection closed
+    --   by the peer or for being idle under HTTP\/2 is not reported, nor is
+    --   what a 'Network.HTTP2.Server.Server' throws, which GHC's handler of
+    --   uncaught exceptions is given.  The default does nothing.
+    --
+    --   @since 0.6.1
     }
 
 {-# DEPRECATED settingsNumberOfWorkers "This field is meaningless now" #-}
@@ -141,4 +152,5 @@ defaultSettings =
         , settingsInstallShutdownHandler = const $ return ()
         , settingsGracefulShutdownTimeout = Nothing
         , settingsClose = unsafeClose
+        , settingsOnException = \_ _ -> return ()
         }

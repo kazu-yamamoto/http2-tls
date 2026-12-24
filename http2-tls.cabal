@@ -126,6 +126,7 @@ test-suite spec
     build-tool-depends: hspec-discover:hspec-discover
     hs-source-dirs:     test
     other-modules:      ALPNSpec
+                        OnExceptionSpec
                         TimeoutSpec
                         Util
     default-language:   Haskell2010
