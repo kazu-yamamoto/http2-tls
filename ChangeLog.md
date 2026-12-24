@@ -10,6 +10,8 @@
   [#67](https://github.com/kazu-yamamoto/http2-tls/pull/67)
 * Client: keep settingsTimeout after the handshake of runTLS
   [#68](https://github.com/kazu-yamamoto/http2-tls/pull/68)
+* Server: add settingsOnException
+  [#69](https://github.com/kazu-yamamoto/http2-tls/pull/69)
 
 ## 0.6.0
 
