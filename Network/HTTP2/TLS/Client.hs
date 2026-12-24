@@ -90,11 +90,12 @@ import Network.HTTP2.TLS.Watchdog (
 -- Default API
 
 -- | Running an HTTP\/2 client over TLS (over TCP).  A server which does not
---   select "h2" with ALPN is refused with 'HandshakeFailed'.
+--   select "h2" with ALPN is refused with 'HandshakeFailed'.  The
+--   @:authority@ has the port unless it is 443.
 run :: Settings -> HostName -> PortNumber -> Client a -> IO a
 run settings serverName port client =
     runWithConfig
-        (defaultClientConfig settings $ defaultAuthority serverName)
+        (defaultClientConfig settings $ authorityFor 443 serverName port)
         settings
         serverName
         port
@@ -117,10 +118,12 @@ runTLS settings serverName port alpn action =
         alpn
         action
 
+-- | Running an HTTP\/2 client over TCP.  The @:authority@ has the port
+--   unless it is 80.
 runH2C :: Settings -> HostName -> PortNumber -> Client a -> IO a
 runH2C settings serverName port client =
     runH2CWithConfig
-        (defaultClientConfig settings $ defaultAuthority serverName)
+        (defaultClientConfig settings $ authorityFor 80 serverName port)
         settings
         serverName
         port
@@ -207,7 +210,10 @@ runTLSWithBackend h2 cliconf settings@Settings{..} serverName port alpn giveUp a
         byeGivingUp ctx
         return r
   where
-    sni = fromMaybe (H2Client.authority cliconf) $ settingsServerNameOverride
+    sni =
+        fromMaybe
+            (authorityHost $ H2Client.authority cliconf)
+            settingsServerNameOverride
 
 -- | Running an HTTP\/2 client over TLS (over TCP).  A server which does not
 --   select "h2" with ALPN is refused with 'HandshakeFailed'.
@@ -380,13 +386,32 @@ defaultClientConfig Settings{..} auth =
 -- 1. The 'HostName', used for the DNS lookup to get the server's IP
 -- 2. The HTTP2 @:authority@ pseudo-header
 -- 3. The TLS SNI (Server Name Indicator).
---    This is different from (2) only in exceptional circumstances, see
---    'settingsServerNameOverride'.
+--    This is (2) without the port.  It is different only in exceptional
+--    circumstances, see 'settingsServerNameOverride'.
 --
 -- In /most/ cases, however, all three names are identical, and so the default
--- 'Authority' is simply equal to the 'ServerName'.
+-- 'Authority' is simply equal to the 'ServerName'.  For a port which is not
+-- the default one of the scheme, use @host:port@ instead, as 'run' does.
 defaultAuthority :: HostName -> Authority
 defaultAuthority = id
+
+-- | The authority of a server: with the port unless it is the default one,
+--   which is given first.
+authorityFor :: PortNumber -> HostName -> PortNumber -> Authority
+authorityFor standard host port
+    -- http2 puts an IPv6 address alone in brackets.
+    | port == standard = defaultAuthority host
+    | ':' `elem` host = "[" ++ host ++ "]:" ++ show port
+    | otherwise = host ++ ":" ++ show port
+
+-- | The host of an authority, without the port nor the brackets of an IPv6
+--   address.
+authorityHost :: Authority -> HostName
+authorityHost ('[' : rest) = takeWhile (/= ']') rest
+authorityHost auth = case break (== ':') auth of
+    (host, ':' : port) | ':' `notElem` port -> host
+    -- No port, or an IPv6 address without brackets.
+    _ -> auth
 
 ----------------------------------------------------------------
 

@@ -127,6 +127,10 @@ main = reportingErrors libError $ do
         interrupted <- newTVarIO False
         onInterrupt $ atomically $ writeTVar interrupted True
         let interrupt = readTVar interrupted >>= check
+            authority
+                | port == 443 = defaultAuthority host
+                | ':' `elem` host = "[" ++ host ++ "]:" ++ show port
+                | otherwise = host ++ ":" ++ show port
             go settings' = do
                 limit <-
                     if optInteractive opts
@@ -134,7 +138,7 @@ main = reportingErrors libError $ do
                         else deadline timeout
                 r <-
                     runWith
-                        (defaultClientConfig settings' $ defaultAuthority host)
+                        (defaultClientConfig settings' authority)
                         settings'
                         host
                         port
