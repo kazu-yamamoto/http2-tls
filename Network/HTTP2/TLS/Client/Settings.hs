@@ -48,8 +48,8 @@ data Settings = Settings
     -- ^ Server name override (H2)
     --
     -- By default, the server name (for TLS SNI) is set based on the
-    -- 'Network.HTTP2.Client.authority', corresponding to the HTTP2
-    -- @:authority@ pseudo-header. In rare circumstances these two values should
+    -- 'Network.HTTP2.Client.authority' without its port, corresponding to the
+    -- HTTP2 @:authority@ pseudo-header. In rare circumstances these two values should
     -- be different (for example in the case of domain fronting);
     -- 'settingsServerNameOverride' can be used to give SNI a different value
     -- than @:authority@.
