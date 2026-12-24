@@ -15,10 +15,11 @@ data Settings = Settings
     -- >>> settingsTimeout defaultSettings
     -- 30
     , settingsSendBufferSize :: Int
-    -- ^ Send buffer size. (H2 and H2c)
+    -- ^ Send buffer size. (H2 and H2c)  The default is what a TLS record
+    --   can carry: one buffer is sent as one record.
     --
     -- >>> settingsSendBufferSize defaultSettings
-    -- 4096
+    -- 16384
     , settingsSlowlorisSize :: Int
     -- ^ If the size of receiving data is less than or equal,
     --   the timeout is not reset.
@@ -136,7 +137,7 @@ defaultSettings :: Settings
 defaultSettings =
     Settings
         { settingsTimeout = 30
-        , settingsSendBufferSize = 4096
+        , settingsSendBufferSize = 16384
         , settingsSlowlorisSize = 50
         , settingsReadBufferSize = 16384
         , settingsReadBufferLowerLimit = 2048
