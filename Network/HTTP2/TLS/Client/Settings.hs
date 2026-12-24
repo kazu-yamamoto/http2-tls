@@ -105,7 +105,8 @@ data Settings = Settings
         :: forall g. AddrInfo -> STM g -> IO (Either g Socket)
     -- ^ Function to connect a socket to the server, giving up once the
     --   'STM' action succeeds (All).  To set socket options, use
-    --   'openClientSocketWith' with them.
+    --   'openClientSocketWith' with them.  It is called for each address of
+    --   the server in turn until one does not throw 'IOException'.
     --
     -- Default: 'openClientSocketWith' []
     , settingsOnServerFinished :: Information -> IO ()
@@ -132,7 +133,7 @@ data Settings = Settings
     , settingsTimeout :: Int
     -- ^ Timeout in seconds. Non-positive values mean no timeout.
     -- On 32-bit systems, it is at most about 35 minutes.  It also covers
-    -- connecting and the TLS handshake. (All)
+    -- connecting, whichever addresses are tried, and the TLS handshake. (All)
     --
     -- If nothing is received from the server for this long, the connection is
     -- closed with 'Network.HTTP2.Client.ConnectionIsTimeout'.  Under 'runTLS'

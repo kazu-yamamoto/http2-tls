@@ -62,12 +62,11 @@ import Control.Monad (void, when)
 import Data.ByteString (ByteString)
 import qualified Data.ByteString.Char8 as BS.C8
 import Data.IORef
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Maybe (fromMaybe, maybeToList)
 import Data.X509.CertificateStore (isEmptyCertificateStore)
 import Network.HTTP2.Client (Authority, Client, ClientConfig)
 import qualified Network.HTTP2.Client as H2Client
-import Network.Run.TCP (runTCPClientWithSettings)
-import qualified Network.Run.TCP as TCP
 import Network.Socket
 import Network.TLS hiding (HostName)
 import System.X509 (getSystemCertificateStore)
@@ -189,7 +188,7 @@ runTLSWithBackend h2 cliconf settings@Settings{..} serverName port alpn giveUp a
     -- could wait for ever on a silent server.
     wd <- newTLSWatchdog $ microseconds settingsTimeout
     supervisedBy wd $
-      runTCPClientWithSettings (tcpSettings settings giveUp wd) serverName (show port) $ \sock -> do
+      withConnected settings giveUp wd serverName port $ \sock -> do
         params0 <- getClientParams settings sni port alpn
         let params = if h2 then onlyH2EarlyData params0 else params0
         -- Without http2, the action uses the context as it is, so what
@@ -276,7 +275,7 @@ runH2C'
 runH2C' cliconf settings@Settings{..} serverName port client giveUp = do
     wd <- newTLSWatchdog $ microseconds settingsTimeout
     supervisedBy wd $
-      runTCPClientWithSettings (tcpSettings settings giveUp wd) serverName (show port) $ \sock -> do
+      withConnected settings giveUp wd serverName port $ \sock -> do
         handOver wd
         iobackend <- tcpIOBackend Server.defaultSettings wd sock
         run' cliconf' settings iobackend client giveUp
@@ -302,13 +301,34 @@ run' cliconf Settings{..} IOBackend{..} client giveUp =
                 >>= either (\_ -> E.throwIO GivenUp) return
         )
 
-tcpSettings :: Settings -> STM () -> TLSWatchdog -> TCP.Settings
-tcpSettings Settings{..} giveUp wd =
-    TCP.defaultSettings
-        { TCP.settingsOpenClientSocket = \ai ->
-            settingsOpenClientSocket ai ((Left <$> giveUp) `orElse` (Right <$> timedOutSTM wd))
-                >>= either (either (\_ -> E.throwIO GivenUp) (\_ -> E.throwIO H2Client.ConnectionIsTimeout)) return
-        }
+-- | Running an action with a socket connected to the first address of the
+--   host which accepts it.
+withConnected
+    :: Settings
+    -> STM ()
+    -> TLSWatchdog
+    -> HostName
+    -> PortNumber
+    -> (Socket -> IO a)
+    -> IO a
+withConnected Settings{..} giveUp wd host port action = do
+    addrs <- getAddrInfo (Just hints) (Just host) (Just $ show port)
+    E.bracket (connectAny addrs) close action
+  where
+    hints = defaultHints{addrSocketType = Stream, addrFlags = [AI_ADDRCONFIG]}
+    stop = (Left <$> giveUp) `orElse` (Right <$> timedOutSTM wd)
+    stopped =
+        either (\_ -> E.throwIO GivenUp) (\_ -> E.throwIO H2Client.ConnectionIsTimeout)
+    open ai = settingsOpenClientSocket ai stop >>= either stopped return
+    -- If no address accepts it, how the first one failed is told.
+    connectAny (ai :| ais) =
+        open ai `E.catch` \(e :: E.IOException) -> do
+            -- Given up on or timed out meanwhile, no other address is tried.
+            atomically ((Just <$> stop) `orElse` return Nothing) >>= mapM_ stopped
+            case ais of
+                [] -> E.throwIO e
+                ai' : ais' ->
+                    connectAny (ai' :| ais') `E.catch` \(_ :: E.IOException) -> E.throwIO e
 
 -- | The handshake.  Given up on, it throws 'GivenUp'.
 handshakeWithin :: TLSWatchdog -> Context -> STM () -> IO ()
