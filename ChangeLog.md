@@ -4,6 +4,8 @@
 
 * util: follow the util program spec.
   [#65](https://github.com/kazu-yamamoto/http2-tls/pull/65)
+* Client: require h2 to be negotiated with ALPN
+  [#66](https://github.com/kazu-yamamoto/http2-tls/pull/66)
 
 ## 0.6.0
 
