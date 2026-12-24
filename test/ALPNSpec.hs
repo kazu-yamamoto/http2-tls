@@ -25,7 +25,12 @@ import System.Timeout
 import Test.Hspec
 
 spec :: Spec
-spec = describe "ALPN" $ do
+spec = do
+    clientSpec
+    serverSpec
+
+clientSpec :: Spec
+clientSpec = describe "client" $ do
     it "is satisfied by a server which selects h2" $ do
         sm <- newSessionTicketManager defaultConfig
         withH2 sm $ \port -> get C.run port settings `shouldReturn` Just ok200
@@ -68,6 +73,58 @@ spec = describe "ALPN" $ do
                 void $ recvData ctx
             get C.run port s{C.settingsUseEarlyData = True}
                 `shouldThrow` notNegotiated
+
+serverSpec :: Spec
+serverSpec = describe "server" $ do
+    it "is satisfied by a client which offers h2" $
+        withH2 noSessionManager $ \port ->
+            rawClient port ["h2"] Nothing `shouldNotReturn` ""
+
+    it "is required on a full handshake" $
+        withH2 noSessionManager $ \port ->
+            rawClient port [] Nothing `shouldReturn` ""
+
+    it "is required on a resumed connection" $ do
+        sm <- newSessionTicketManager defaultConfig
+        withH2 sm $ \port -> do
+            s <- withSession $ \s -> get C.run port s `shouldReturn` Just ok200
+            case C.settingsWantSessionResumeList s of
+                [session] -> do
+                    rawClient port ["h2"] (Just session) `shouldNotReturn` ""
+                    rawClient port [] (Just session) `shouldReturn` ""
+                _ -> expectationFailure "no session"
+
+-- | What a server says first to a client offering these protocols.  It is
+--   SETTINGS if HTTP\/2 is served, and empty if the connection is closed.
+rawClient
+    :: PortNumber
+    -> [BS.ByteString]
+    -> Maybe (SessionID, SessionData)
+    -> IO BS.ByteString
+rawClient port protos session =
+    runTCPClient host (show port) $ \sock -> do
+        ctx <- contextNew sock params
+        handshake ctx
+        -- The preface and empty SETTINGS, which the server waits for.
+        sendData ctx "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n\0\0\0\4\0\0\0\0\0"
+        timeout 3000000 (recvData ctx) >>= maybe (fail "no answer") return
+  where
+    params =
+        (defaultParamsClient host "")
+            { clientShared =
+                defaultShared
+                    { sharedValidationCache =
+                        ValidationCache
+                            (\_ _ _ -> return ValidationCachePass)
+                            (\_ _ _ -> return ())
+                    }
+            , clientHooks =
+                defaultClientHooks
+                    { onSuggestALPN =
+                        return $ if null protos then Nothing else Just protos
+                    }
+            , clientWantSessionResume = session
+            }
 
 ----------------------------------------------------------------
 
