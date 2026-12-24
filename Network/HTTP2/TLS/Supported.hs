@@ -13,5 +13,4 @@ strongSupported =
         , supportedClientInitiatedRenegotiation = False
         , supportedSession = True
         , supportedFallbackScsv = True
-        , supportedGroups = [X25519, P256, P384]
         }
