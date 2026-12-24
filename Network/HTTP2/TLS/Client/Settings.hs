@@ -135,7 +135,10 @@ data Settings = Settings
     -- connecting and the TLS handshake. (All)
     --
     -- If nothing is received from the server for this long, the connection is
-    -- closed with 'Network.HTTP2.Client.ConnectionIsTimeout'.
+    -- closed with 'Network.HTTP2.Client.ConnectionIsTimeout'.  Under 'runTLS'
+    -- and its variants, what is sent restarts it as well, but nothing asks a
+    -- quiet server for a sign of life: an action which leaves the connection
+    -- alone for this long is ended, too.
     --
     -- >>> settingsTimeout defaultSettings
     -- 0

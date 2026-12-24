@@ -5,13 +5,11 @@
 --   every connection, a resumed one included (RFC 7301, 3.1).
 module ALPNSpec (spec) where
 
-import Control.Concurrent
 import Control.Concurrent.STM (retry)
 import qualified Control.Exception as E
 import Control.Monad
 import qualified Data.ByteString as BS
 import Data.IORef
-import Data.List.NonEmpty (NonEmpty (..))
 import Network.HTTP.Types
 import qualified Network.HTTP2.Client as H2
 import qualified Network.HTTP2.Server as H2S
@@ -23,6 +21,8 @@ import Network.TLS hiding (HostName)
 import Network.TLS.SessionTicket
 import System.Timeout
 import Test.Hspec
+
+import Util
 
 spec :: Spec
 spec = do
@@ -128,12 +128,6 @@ rawClient port protos session =
 
 ----------------------------------------------------------------
 
-host :: HostName
-host = "127.0.0.1"
-
-settings :: C.Settings
-settings = C.defaultSettings{C.settingsValidateCert = False}
-
 type Runner =
     C.Settings
     -> HostName
@@ -201,11 +195,6 @@ notNegotiated _ = False
 
 ----------------------------------------------------------------
 
-credentials :: IO Credentials
-credentials =
-    credentialLoadX509 "test/cert.pem" "test/key.pem"
-        >>= either fail (\c -> return $ Credentials [c])
-
 -- | A server which selects h2.
 withH2 :: SessionManager -> (PortNumber -> IO a) -> IO a
 withH2 sm action = do
@@ -241,14 +230,3 @@ withoutALPN sm action = do
             let loop = recvData ctx >>= \bs -> unless (BS.null bs) loop
             loop
     withServer (`runTCPServerWithSocket` serve) action
-
--- | Running a server on a port of its own.
-withServer :: (Socket -> IO ()) -> (PortNumber -> IO a) -> IO a
-withServer server action = E.bracket open close $ \sock -> do
-    port <- socketPort sock
-    E.bracket (forkIO $ server sock) killThread $ \_ -> action port
-  where
-    open = do
-        let hints = defaultHints{addrSocketType = Stream}
-        addr :| _ <- getAddrInfo (Just hints) (Just host) (Just "0")
-        openTCPServerSocket addr

@@ -61,6 +61,7 @@ import qualified Control.Exception as E
 import Control.Monad (void, when)
 import Data.ByteString (ByteString)
 import qualified Data.ByteString.Char8 as BS.C8
+import Data.IORef
 import Data.Maybe (fromMaybe, maybeToList)
 import Data.X509.CertificateStore (isEmptyCertificateStore)
 import Network.HTTP2.Client (Authority, Client, ClientConfig)
@@ -76,7 +77,14 @@ import Network.HTTP2.TLS.Config
 import Network.HTTP2.TLS.IO
 import qualified Network.HTTP2.TLS.Server.Settings as Server
 import Network.HTTP2.TLS.Supported
-import Network.HTTP2.TLS.Watchdog (TLSWatchdog, handOver, newTLSWatchdog, supervisedBy, timedOutSTM)
+import Network.HTTP2.TLS.Watchdog (
+    TLSWatchdog,
+    handOver,
+    newTLSWatchdog,
+    progress,
+    supervisedBy,
+    timedOutSTM,
+ )
 
 ----------------------------------------------------------------
 -- Default API
@@ -175,7 +183,7 @@ runTLSWithBackend
     -> IO a
 runTLSWithBackend h2 cliconf settings@Settings{..} serverName port alpn giveUp action = do
     -- 'settingsTimeout' covers connecting and the handshake too, which
-    -- could wait for ever on a silent server.  http2 times out the rest.
+    -- could wait for ever on a silent server.
     wd <- newTLSWatchdog $ microseconds settingsTimeout
     supervisedBy wd $
       runTCPClientWithSettings (tcpSettings settings giveUp wd) serverName (show port) $ \sock -> do
@@ -183,14 +191,19 @@ runTLSWithBackend h2 cliconf settings@Settings{..} serverName port alpn giveUp a
         let params = if h2 then onlyH2EarlyData params0 else params0
         -- Without http2, the action uses the context as it is, so what
         -- it sends and receives gives up through the backend.
+        established <- newIORef False
+        let moved = readIORef established >>= \e -> when e $ progress wd
         backend <-
-            mkBackend Server.defaultSettings wd (if h2 then retry else giveUp) sock
+            mkBackend Server.defaultSettings wd moved (if h2 then retry else giveUp) sock
         ctx <- contextNew backend params
         handshakeWithin wd ctx giveUp
-        when h2 $ requireH2 ctx
-        handOver wd
+        -- http2 supervises the connection with a watchdog of its own.
+        -- Otherwise this one goes on, restarted by what is sent or received.
+        if h2
+            then requireH2 ctx >> handOver wd
+            else writeIORef established True >> progress wd
         iobackend <- tlsIOBackend ctx sock
-        r <- action ctx iobackend
+        r <- tellingTimeout wd $ action ctx iobackend
         byeGivingUp ctx
         return r
   where
@@ -291,18 +304,21 @@ tcpSettings Settings{..} giveUp wd =
                 >>= either (either (\_ -> E.throwIO GivenUp) (\_ -> E.throwIO H2Client.ConnectionIsTimeout)) return
         }
 
--- | The handshake, telling a timeout as 'H2Client.ConnectionIsTimeout'
---   rather than as the 'HandshakeFailed' tls wraps it in.
---   Given up on, it throws 'GivenUp'.
+-- | The handshake.  Given up on, it throws 'GivenUp'.
 handshakeWithin :: TLSWatchdog -> Context -> STM () -> IO ()
-handshakeWithin wd ctx giveUp = do
-    r <-
-        handshakeWith ctx giveUp `E.catch` \e -> do
-            late <- atomically $ (True <$ timedOutSTM wd) `orElse` return False
-            if late
-                then E.throwIO H2Client.ConnectionIsTimeout
-                else E.throwIO (e :: TLSException)
-    either (\_ -> E.throwIO GivenUp) return r
+handshakeWithin wd ctx giveUp =
+    tellingTimeout wd (handshakeWith ctx giveUp)
+        >>= either (\_ -> E.throwIO GivenUp) return
+
+-- | Telling a timeout as 'H2Client.ConnectionIsTimeout' rather than as the
+--   'TLSException' tls wraps it in.
+tellingTimeout :: TLSWatchdog -> IO a -> IO a
+tellingTimeout wd action =
+    action `E.catch` \e -> do
+        late <- atomically $ (True <$ timedOutSTM wd) `orElse` return False
+        if late
+            then E.throwIO H2Client.ConnectionIsTimeout
+            else E.throwIO (e :: TLSException)
 
 -- | Early data only for sessions of h2: if it is rejected, tls fails unless
 --   the protocol negotiated is the one of the session.
