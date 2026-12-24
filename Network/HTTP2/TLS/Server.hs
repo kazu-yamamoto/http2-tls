@@ -50,6 +50,7 @@ module Network.HTTP2.TLS.Server (
     sendManyWith,
     recv,
     recvWith,
+    closedGracefully,
     requestSock,
     mySockAddr,
     peerSockAddr,

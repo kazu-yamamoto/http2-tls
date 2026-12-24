@@ -10,7 +10,6 @@ import qualified Data.ByteString as BS
 import Network.HTTP2.Client (HTTP2Error, pattern ConnectionIsTimeout)
 import qualified Network.HTTP2.TLS.Client as C
 import qualified Network.HTTP2.TLS.Server as S
-import Network.Socket
 import Network.TLS
 import System.Timeout
 import Test.Hspec
@@ -45,18 +44,3 @@ spec = describe "settingsTimeout of runTLS, for a client," $ do
     timedOut e = case e of
         ConnectionIsTimeout -> True
         _ -> False
-
-untilEOF :: IO BS.ByteString -> IO BS.ByteString
-untilEOF recv = go []
-  where
-    go bss = do
-        bs <- recv
-        if BS.null bs then return $ BS.concat $ reverse bss else go (bs : bss)
-
--- | A server of something other than HTTP\/2.
-withRaw :: (S.IOBackend -> IO ()) -> (PortNumber -> IO a) -> IO a
-withRaw action client = do
-    creds <- credentials
-    withServer
-        (\sock -> S.runTLSWithSocket S.defaultSettings creds sock "x" action)
-        client

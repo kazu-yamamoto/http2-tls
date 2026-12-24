@@ -90,13 +90,21 @@ data IOBackend = IOBackend
     --
     --   @since 0.6.0
     , recv :: IO ByteString
-    -- ^ Receiving.
+    -- ^ Receiving.  An empty result means that the peer has closed the
+    --   connection; see 'closedGracefully' to tell how.
     , recvWith :: forall g. STM g -> IO (Either g ByteString)
     -- ^ Receiving which gives up when the 'STM' action succeeds first,
     --   returning what it gave as 'Left'.  Part of a TLS record may have
     --   been read by then, so the connection is to be closed.
     --
     --   @since 0.5.7 (this type since 0.6.0)
+    , closedGracefully :: IO Bool
+    -- ^ Whether the peer has closed the connection with close_notify.
+    --   Once 'recv' has returned an empty result, 'False' means that the
+    --   connection may have been cut, and what was received truncated.
+    --   Many peers just close it, though.  Always 'False' without TLS.
+    --
+    --   @since 0.6.1
     , requestSock :: Socket
     -- ^ The socket for the request
     , mySockAddr :: SockAddr
@@ -156,6 +164,7 @@ tlsIOBackend ctx sock = do
                 respectingGracefulClose ctx (Right ()) . sendDataWith ctx (LBS.fromChunks bss)
             , recv = recvTLS ctx
             , recvWith = recvTLSWith ctx
+            , closedGracefully = closeNotifyReceived ctx
             , requestSock = sock
             , mySockAddr = mysa
             , peerSockAddr = peersa
@@ -180,6 +189,7 @@ tcpIOBackend Settings{..} wd sock = do
                 orExpired (sendTCPWith sock $ BS.concat bss) giveUp expired
             , recv = recvWith' expired >>= orTimeout
             , recvWith = \giveUp -> orExpired recvWith' giveUp expired
+            , closedGracefully = return False
             , requestSock = sock
             , mySockAddr = mysa
             , peerSockAddr = peersa

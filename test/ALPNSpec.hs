@@ -109,22 +109,7 @@ rawClient port protos session =
         sendData ctx "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n\0\0\0\4\0\0\0\0\0"
         timeout 3000000 (recvData ctx) >>= maybe (fail "no answer") return
   where
-    params =
-        (defaultParamsClient host "")
-            { clientShared =
-                defaultShared
-                    { sharedValidationCache =
-                        ValidationCache
-                            (\_ _ _ -> return ValidationCachePass)
-                            (\_ _ _ -> return ())
-                    }
-            , clientHooks =
-                defaultClientHooks
-                    { onSuggestALPN =
-                        return $ if null protos then Nothing else Just protos
-                    }
-            , clientWantSessionResume = session
-            }
+    params = (rawParams protos){clientWantSessionResume = session}
 
 ----------------------------------------------------------------
 
