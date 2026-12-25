@@ -1,7 +1,9 @@
 module Network.HTTP2.TLS.Server.Settings where
 
 import Control.Exception (SomeException)
+import Data.Maybe (fromMaybe)
 import Network.Control
+import qualified Network.HTTP2.Server as H2
 import Network.Socket (SockAddr, Socket, unsafeClose)
 import Network.TLS (SessionManager, defaultKeyLogger, noSessionManager)
 
@@ -60,6 +62,16 @@ data Settings = Settings
     --
     -- >>> settingsConnectionWindowSize defaultSettings
     -- 16777216
+    , settingsMaxHeaderListSize :: Int
+    -- ^ The maximum size of the headers of an incoming request, decoded: each
+    --   field counts its name, its value and 32 bytes.  A stream over it is
+    --   reset.  Before decoding, http2 takes 50 KiB at most whatever this
+    --   is. (H2 and H2c)
+    --
+    -- >>> settingsMaxHeaderListSize defaultSettings
+    -- 65536
+    --
+    --   @since 0.6.1
     , settingsSessionManager :: SessionManager
     -- ^ TLS session manager (H2 and TLS)
     --
@@ -146,14 +158,17 @@ defaultSettings =
         , settingsConcurrentStreams = defaultMaxStreams
         , settingsStreamWindowSize = defaultMaxStreamData
         , settingsConnectionWindowSize = defaultMaxData
+        , settingsMaxHeaderListSize = fromMaybe 65536 $ H2.maxHeaderListSize h2
         , settingsSessionManager = noSessionManager
         , settingsEarlyDataSize = 0
-        , settingsPingRateLimit = 10
-        , settingsEmptyFrameRateLimit = 4
-        , settingsSettingsRateLimit = 4
-        , settingsRstRateLimit = 4
+        , settingsPingRateLimit = H2.pingRateLimit h2
+        , settingsEmptyFrameRateLimit = H2.emptyFrameRateLimit h2
+        , settingsSettingsRateLimit = H2.settingsRateLimit h2
+        , settingsRstRateLimit = H2.rstRateLimit h2
         , settingsInstallShutdownHandler = const $ return ()
         , settingsGracefulShutdownTimeout = Nothing
         , settingsClose = unsafeClose
         , settingsOnException = \_ _ -> return ()
         }
+  where
+    h2 = H2.settings H2.defaultServerConfig

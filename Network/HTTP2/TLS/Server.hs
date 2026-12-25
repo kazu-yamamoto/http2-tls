@@ -29,6 +29,7 @@ module Network.HTTP2.TLS.Server (
     settingsConcurrentStreams,
     settingsConnectionWindowSize,
     settingsStreamWindowSize,
+    settingsMaxHeaderListSize,
     settingsSessionManager,
     settingsEarlyDataSize,
 
@@ -72,6 +73,7 @@ import Network.HTTP2.Server (
     emptyFrameRateLimit,
     initialWindowSize,
     maxConcurrentStreams,
+    maxHeaderListSize,
     pingRateLimit,
     rstRateLimit,
     settings,
@@ -283,6 +285,7 @@ run' settings0@Settings{..} goAway server IOBackend{..} =
                 (settings defaultServerConfig)
                     { initialWindowSize = settingsStreamWindowSize
                     , maxConcurrentStreams = Just settingsConcurrentStreams
+                    , maxHeaderListSize = Just settingsMaxHeaderListSize
                     , pingRateLimit = settingsPingRateLimit
                     , emptyFrameRateLimit = settingsEmptyFrameRateLimit
                     , settingsRateLimit = settingsSettingsRateLimit
@@ -320,6 +323,7 @@ runIO' settings0@Settings{..} goAway action IOBackend{..} =
                 (settings defaultServerConfig)
                     { initialWindowSize = settingsStreamWindowSize
                     , maxConcurrentStreams = Just settingsConcurrentStreams
+                    , maxHeaderListSize = Just settingsMaxHeaderListSize
                     , pingRateLimit = settingsPingRateLimit
                     , emptyFrameRateLimit = settingsEmptyFrameRateLimit
                     , settingsRateLimit = settingsSettingsRateLimit

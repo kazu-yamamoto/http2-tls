@@ -129,6 +129,7 @@ test-suite spec
                         AddressSpec
                         AuthoritySpec
                         GroupSpec
+                        HeaderListSpec
                         OnExceptionSpec
                         TimeoutSpec
                         Util

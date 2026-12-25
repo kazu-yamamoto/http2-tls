@@ -3,15 +3,13 @@
 module Network.HTTP2.TLS.Client.Settings where
 
 import Control.Concurrent.STM (STM)
+import Data.Maybe (fromMaybe)
 import Data.X509.CertificateStore (CertificateStore)
 import Data.X509.Validation (validateDefault)
 import Network.Socket
 
 import Network.Control
-import Network.HTTP2.Client (
-    cacheLimit,
-    defaultClientConfig,
- )
+import qualified Network.HTTP2.Client as H2
 import Network.Run.TCP (openClientSocketWith)
 import Network.TLS (
     Information,
@@ -79,6 +77,16 @@ data Settings = Settings
     --
     -- >>> settingsConnectionWindowSize defaultSettings
     -- 16777216
+    , settingsMaxHeaderListSize :: Int
+    -- ^ The maximum size of the headers of an incoming response, decoded: each
+    --   field counts its name, its value and 32 bytes.  A stream over it is
+    --   reset.  Before decoding, http2 takes 50 KiB at most whatever this
+    --   is. (H2 and H2c)
+    --
+    -- >>> settingsMaxHeaderListSize defaultSettings
+    -- 65536
+    --
+    --   @since 0.6.1
     , settingsSessionManager :: SessionManager
     -- ^ TLS session manager (H2 and TLS)
     --
@@ -158,19 +166,22 @@ defaultSettings =
         , settingsServerNameOverride = Nothing
         , settingsUseServerNameIndication = True
         , settingsAddrInfoFlags = []
-        , settingsCacheLimit = cacheLimit defaultClientConfig
+        , settingsCacheLimit = H2.cacheLimit H2.defaultClientConfig
         , settingsConcurrentStreams = defaultMaxStreams
         , settingsStreamWindowSize = defaultMaxStreamData
         , settingsConnectionWindowSize = defaultMaxData
+        , settingsMaxHeaderListSize = fromMaybe 65536 $ H2.maxHeaderListSize h2
         , settingsSessionManager = noSessionManager
         , settingsWantSessionResume = Nothing
         , settingsWantSessionResumeList = []
         , settingsUseEarlyData = False
         , settingsOpenClientSocket = openClientSocketWith []
         , settingsOnServerFinished = \_ -> return ()
-        , settingsPingRateLimit = 10
-        , settingsEmptyFrameRateLimit = 4
-        , settingsSettingsRateLimit = 4
-        , settingsRstRateLimit = 4
+        , settingsPingRateLimit = H2.pingRateLimit h2
+        , settingsEmptyFrameRateLimit = H2.emptyFrameRateLimit h2
+        , settingsSettingsRateLimit = H2.settingsRateLimit h2
+        , settingsRstRateLimit = H2.rstRateLimit h2
         , settingsTimeout = 0
         }
+  where
+    h2 = H2.settings H2.defaultClientConfig
