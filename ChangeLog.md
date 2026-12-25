@@ -1,5 +1,10 @@
 # Revision history for http2-tls
 
+## 0.6.2
+
+* Add settingsRstBurstLimit
+  [#76](https://github.com/kazu-yamamoto/http2-tls/pull/76)
+
 ## 0.6.1
 
 * util: follow the util program spec.
