@@ -4,6 +4,8 @@
 
 * Add settingsRstBurstLimit
   [#76](https://github.com/kazu-yamamoto/http2-tls/pull/76)
+* Client: share the system certificate store among connections
+  [#77](https://github.com/kazu-yamamoto/http2-tls/pull/77)
 
 ## 0.6.1
 
