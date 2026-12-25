@@ -20,6 +20,8 @@
   [#73](https://github.com/kazu-yamamoto/http2-tls/pull/73)
 * Enlarge the send buffer to 16384
   [#74](https://github.com/kazu-yamamoto/http2-tls/pull/74)
+* Take the limits from http2 and add settingsMaxHeaderListSize
+  [#75](https://github.com/kazu-yamamoto/http2-tls/pull/75)
 
 ## 0.6.0
 
