@@ -55,6 +55,7 @@ module Network.HTTP2.TLS.Client (
     settingsEmptyFrameRateLimit,
     settingsSettingsRateLimit,
     settingsRstRateLimit,
+    settingsRstBurstLimit,
 ) where
 
 import Control.Concurrent.STM (STM, atomically, orElse, retry)
@@ -397,6 +398,7 @@ defaultClientConfig Settings{..} auth =
                 , H2Client.emptyFrameRateLimit = settingsEmptyFrameRateLimit
                 , H2Client.settingsRateLimit = settingsSettingsRateLimit
                 , H2Client.rstRateLimit = settingsRstRateLimit
+                , H2Client.rstBurstLimit = settingsRstBurstLimit
                 }
         }
 

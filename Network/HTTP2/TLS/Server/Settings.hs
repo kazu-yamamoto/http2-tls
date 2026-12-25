@@ -65,8 +65,8 @@ data Settings = Settings
     , settingsMaxHeaderListSize :: Int
     -- ^ The maximum size of the headers of an incoming request, decoded: each
     --   field counts its name, its value and 32 bytes.  A stream over it is
-    --   reset.  Before decoding, http2 takes 50 KiB at most whatever this
-    --   is. (H2 and H2c)
+    --   reset.  A peer can make us hold this much for each concurrent
+    --   stream: mind that in raising it. (H2 and H2c)
     --
     -- >>> settingsMaxHeaderListSize defaultSettings
     -- 65536
@@ -98,10 +98,22 @@ data Settings = Settings
     -- >>> settingsSettingsRateLimit defaultSettings
     -- 4
     , settingsRstRateLimit :: Int
-    -- ^ Maximum number of reset frames allowed per second (CVE-2023-44487)
+    -- ^ Number of streams which may be reset per second for long
+    --   (CVE-2023-44487, CVE-2025-8671).  More of them may be reset at once:
+    --   see 'settingsRstBurstLimit'.
     --
     -- >>> settingsRstRateLimit defaultSettings
-    -- 4
+    -- 33
+    , settingsRstBurstLimit :: Int
+    -- ^ Number of streams which may be reset at once.  Each reset takes one
+    --   from it, and 'settingsRstRateLimit' are given back per second; with
+    --   none left, the connection is closed.  'settingsRstRateLimit' is used
+    --   if that is larger.  For a strict limit, lower both.
+    --
+    -- >>> settingsRstBurstLimit defaultSettings
+    -- 100
+    --
+    --   @since 0.6.2
     , settingsInstallShutdownHandler :: IO () -> IO ()
     -- ^ An action to install a handler which stops the server.  The
     --   first argument stops accepting, and the server returns once the
@@ -165,6 +177,7 @@ defaultSettings =
         , settingsEmptyFrameRateLimit = H2.emptyFrameRateLimit h2
         , settingsSettingsRateLimit = H2.settingsRateLimit h2
         , settingsRstRateLimit = H2.rstRateLimit h2
+        , settingsRstBurstLimit = H2.rstBurstLimit h2
         , settingsInstallShutdownHandler = const $ return ()
         , settingsGracefulShutdownTimeout = Nothing
         , settingsClose = unsafeClose

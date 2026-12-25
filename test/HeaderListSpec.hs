@@ -52,8 +52,6 @@ exchange ss cs reqSize resSize = do
             Right Nothing -> fail "timeout"
             Left e -> const (return False) (e :: H2C.HTTP2Error)
   where
-    -- The same field again and again is small before decoding, for which
-    -- http2 has a limit of its own.
-    big n = replicate (n `div` 1000) ("x-big", BS.replicate 1000 97)
+    big n = [("x-big", BS.replicate n 97) | n > 0]
     request = H2C.requestNoBody methodGet "/" $ big reqSize
     server _ _ respond = respond (H2S.responseNoBody ok200 $ big resSize) []

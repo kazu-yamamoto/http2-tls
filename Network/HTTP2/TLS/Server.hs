@@ -38,6 +38,7 @@ module Network.HTTP2.TLS.Server (
     settingsEmptyFrameRateLimit,
     settingsSettingsRateLimit,
     settingsRstRateLimit,
+    settingsRstBurstLimit,
     settingsInstallShutdownHandler,
     settingsGracefulShutdownTimeout,
     settingsClose,
@@ -75,6 +76,7 @@ import Network.HTTP2.Server (
     maxConcurrentStreams,
     maxHeaderListSize,
     pingRateLimit,
+    rstBurstLimit,
     rstRateLimit,
     settings,
     settingsRateLimit,
@@ -290,6 +292,7 @@ run' settings0@Settings{..} goAway server IOBackend{..} =
                     , emptyFrameRateLimit = settingsEmptyFrameRateLimit
                     , settingsRateLimit = settingsSettingsRateLimit
                     , rstRateLimit = settingsRstRateLimit
+                    , rstBurstLimit = settingsRstBurstLimit
                     }
             }
 
@@ -328,6 +331,7 @@ runIO' settings0@Settings{..} goAway action IOBackend{..} =
                     , emptyFrameRateLimit = settingsEmptyFrameRateLimit
                     , settingsRateLimit = settingsSettingsRateLimit
                     , rstRateLimit = settingsRstRateLimit
+                    , rstBurstLimit = settingsRstBurstLimit
                     }
             }
 
