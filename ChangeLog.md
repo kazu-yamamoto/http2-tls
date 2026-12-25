@@ -12,6 +12,8 @@
   [#79](https://github.com/kazu-yamamoto/http2-tls/pull/79)
 * Fix small send buffers and the key log of h2-server
   [#80](https://github.com/kazu-yamamoto/http2-tls/pull/80)
+* Server: share the code of the runners
+  [#81](https://github.com/kazu-yamamoto/http2-tls/pull/81)
 
 ## 0.6.1
 
