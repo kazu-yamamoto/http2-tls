@@ -18,7 +18,8 @@ data Settings = Settings
     -- 30
     , settingsSendBufferSize :: Int
     -- ^ Send buffer size. (H2 and H2c)  The default is what a TLS record
-    --   can carry: one buffer is sent as one record.
+    --   can carry: one buffer is sent as one record.  At least 1024 is used
+    --   whatever is given.
     --
     -- >>> settingsSendBufferSize defaultSettings
     -- 16384

@@ -92,10 +92,8 @@ main = reportingErrors libError $ do
         credentialLoadX509 optCertFile optKeyFile
             >>= either (exitError . (("cannot load " ++ optCertFile ++ ": ") ++)) return
     sm <- newSessionTicketManager defaultConfig
-    let keylog = case optKeyLogFile of
-            Nothing -> settingsKeyLogger defaultSettings
-            Just file -> \msg -> appendFile file (msg ++ "\n")
-        settings =
+    keylog <- getLogger optKeyLogFile
+    let settings =
             defaultSettings
                 { settingsKeyLogger = keylog
                 , settingsSessionManager = sm

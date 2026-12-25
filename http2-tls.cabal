@@ -132,6 +132,7 @@ test-suite spec
                         HeaderListSpec
                         OnExceptionSpec
                         ResetSpec
+                        SendBufferSpec
                         TimeoutSpec
                         Util
     default-language:   Haskell2010

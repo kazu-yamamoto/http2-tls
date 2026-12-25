@@ -10,6 +10,8 @@
   [#78](https://github.com/kazu-yamamoto/http2-tls/pull/78)
 * Client: do not send an IP address in SNI
   [#79](https://github.com/kazu-yamamoto/http2-tls/pull/79)
+* Fix small send buffers and the key log of h2-server
+  [#80](https://github.com/kazu-yamamoto/http2-tls/pull/80)
 
 ## 0.6.1
 

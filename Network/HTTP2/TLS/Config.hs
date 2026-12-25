@@ -33,12 +33,15 @@ allocConfigForServer
     -> SockAddr
     -> IO Config
 allocConfigForServer Settings{..} send sendWith recv recvWith mysa peersa = do
-    buf <- mallocBytes settingsSendBufferSize
+    -- http2 flushes the buffer with 512 bytes left, and fails or hangs with
+    -- one not larger than that.
+    let wbufsiz = max 1024 settingsSendBufferSize
+    buf <- mallocBytes wbufsiz
     (recvN, recvNWith) <- makeRecvNs recv recvWith
     let config =
             C.defaultConfig
                 { C.confWriteBuffer = buf
-                , C.confBufferSize = settingsSendBufferSize
+                , C.confBufferSize = wbufsiz
                 , C.confSendAll = send
                 , C.confSendAllWith = Just sendWith
                 , C.confReadN = recvN
