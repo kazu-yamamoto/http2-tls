@@ -41,6 +41,9 @@ data Settings = Settings
     , settingsCAStore :: CertificateStore
     -- ^ Certificate store used for validation. (TLS and H2)
     --
+    -- If empty, the store of the system is used.  It is loaded once and
+    -- shared in the process for an hour.
+    --
     -- Default: 'mempty'.
     , settingsServerNameOverride :: Maybe HostName
     -- ^ Server name override (H2)
