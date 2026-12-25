@@ -131,6 +131,7 @@ test-suite spec
                         HeaderListSpec
                         OnExceptionSpec
                         ResetSpec
+                        RunnersSpec
                         SendBufferSpec
                         TimeoutSpec
                         Util

@@ -68,7 +68,9 @@ import qualified Control.Exception as E
 import Control.Monad (when)
 import Data.ByteString (ByteString)
 import Network.HTTP2.Server (
+    Config,
     Server,
+    ServerConfig,
     connectionWindowSize,
     defaultServerConfig,
     emptyFrameRateLimit,
@@ -119,7 +121,7 @@ runTLS
     -> (IOBackend -> IO ())
     -> IO ()
 runTLS settings creds host port alpn action =
-    runTLS' False settings creds host port alpn $ \backend _ -> action backend
+    runTLSStoppable settings creds host port alpn $ \backend _ -> action backend
 
 -- | 'runTLS' whose action is also given an 'STM' action which succeeds
 --   once the server is told to stop, so that it can end by itself.
@@ -134,44 +136,8 @@ runTLSStoppable
     -- ^ ALPN
     -> (IOBackend -> STM () -> IO ())
     -> IO ()
-runTLSStoppable = runTLS' False
-
--- | 'runTLS', handing the connection over to http2 after the handshake
---   if told so.  Otherwise the watchdog goes on supervising the action.
-runTLS'
-    :: Bool
-    -> Settings
-    -> Credentials
-    -> HostName
-    -> PortNumber
-    -> ByteString
-    -> (IOBackend -> STM () -> IO ())
-    -> IO ()
-runTLS' h2 settings0 creds host port alpn action = do
-    (settings, stopping) <- goingAway settings0
-    runTCPServerWithSettings
-        (tcpSettings settings)
-        (Just host)
-        (show port)
-        $ \sock -> supervising settings $ \wd -> do
-            backend <- mkBackend settings wd (return ()) retry sock
-            ctx <- contextNew backend params
-            -- Given up on once the server is told to stop, and nothing
-            -- after it: what the connection does next is its protocol's to
-            -- end.  No HTTP/2 yet to close gracefully for: closed at once.
-            handshaken <- handshakeWith ctx stopping `E.onException` close sock
-            case handshaken of
-                Left () -> close sock
-                Right () -> do
-                    when h2 $ requireH2 ctx `E.onException` byeGivingUp ctx
-                    iobackend <- watchedIOBackend wd settings <$> tlsIOBackend ctx sock
-                    -- The http2 library supervises the connection from here
-                    -- with a watchdog of its own.
-                    when h2 $ handOver wd
-                    action iobackend stopping
-                    byeGivingUp ctx
-  where
-    params = getServerParams settings0 creds alpn
+runTLSStoppable settings creds host port =
+    runTLS' (onAddress host port) False settings creds
 
 -- | 'runTLS' with a listening socket.
 runTLSWithSocket
@@ -183,7 +149,7 @@ runTLSWithSocket
     -> (IOBackend -> IO ())
     -> IO ()
 runTLSWithSocket settings creds s alpn action =
-    runTLSWithSocket' False settings creds s alpn $ \backend _ -> action backend
+    runTLSWithSocketStoppable settings creds s alpn $ \backend _ -> action backend
 
 -- | 'runTLSStoppable' with a listening socket.
 --
@@ -196,105 +162,30 @@ runTLSWithSocketStoppable
     -- ^ ALPN
     -> (IOBackend -> STM () -> IO ())
     -> IO ()
-runTLSWithSocketStoppable = runTLSWithSocket' False
-
--- | 'runTLSWithSocket', handing over as 'runTLS'' does.
-runTLSWithSocket'
-    :: Bool
-    -> Settings
-    -> Credentials
-    -> Socket
-    -> ByteString
-    -> (IOBackend -> STM () -> IO ())
-    -> IO ()
-runTLSWithSocket' h2 settings0 creds s alpn action = do
-    (settings, stopping) <- goingAway settings0
-    runTCPServerWithSocketAndSettings
-        (tcpSettings settings)
-        s
-        $ \sock -> supervising settings $ \wd -> do
-            backend <- mkBackend settings wd (return ()) retry sock
-            ctx <- contextNew backend params
-            -- Given up on once the server is told to stop, and nothing
-            -- after it: what the connection does next is its protocol's to
-            -- end.  No HTTP/2 yet to close gracefully for: closed at once.
-            handshaken <- handshakeWith ctx stopping `E.onException` close sock
-            case handshaken of
-                Left () -> close sock
-                Right () -> do
-                    when h2 $ requireH2 ctx `E.onException` byeGivingUp ctx
-                    iobackend <- watchedIOBackend wd settings <$> tlsIOBackend ctx sock
-                    -- The http2 library supervises the connection from here
-                    -- with a watchdog of its own.
-                    when h2 $ handOver wd
-                    action iobackend stopping
-                    byeGivingUp ctx
-  where
-    params = getServerParams settings0 creds alpn
+runTLSWithSocketStoppable settings creds s =
+    runTLS' (onSocket s) False settings creds
 
 -- | Running an HTTP\/2 server over TLS (over TCP).
 --   ALPN is "h2", and a client which does not offer it is refused.
 run :: Settings -> Credentials -> HostName -> PortNumber -> Server -> IO ()
-run settings0 creds host port server = do
-    (settings, goAway) <- goingAway settings0
-    runTLS' True (byHTTP2 settings) creds host port "h2" $ \b _ -> run' settings goAway server b
+run settings creds host port server =
+    runH2 (onAddress host port) settings creds $ serving server
 
 -- | Running an HTTP\/2 server over TLS (over TCP).
 --   ALPN is "h2", and a client which does not offer it is refused.
 runWithSocket :: Settings -> Credentials -> Socket -> Server -> IO ()
-runWithSocket settings0 creds s server = do
-    (settings, goAway) <- goingAway settings0
-    runTLSWithSocket' True (byHTTP2 settings) creds s "h2" $ \b _ -> run' settings goAway server b
+runWithSocket settings creds s server =
+    runH2 (onSocket s) settings creds $ serving server
 
 -- | Running an HTTP\/2 server over TCP.
 runH2C :: Settings -> HostName -> PortNumber -> Server -> IO ()
-runH2C settings0 host port server = do
-    (settings, goAway) <- goingAway settings0
-    runTCPServerWithSettings
-        (tcpSettings $ byHTTP2 settings)
-        (Just host)
-        (show port)
-        $ \sock -> supervising settings $ \wd -> do
-            iobackend0 <- tcpIOBackend settings wd sock
-            let iobackend = watchedIOBackend wd settings iobackend0
-            handOver wd
-            run' settings goAway server iobackend
+runH2C settings host port server =
+    runH2C' (onAddress host port) settings $ serving server
 
 -- | Running an HTTP\/2 server over TCP.
 runH2CWithSocket :: Settings -> Socket -> Server -> IO ()
-runH2CWithSocket settings0 s server = do
-    (settings, goAway) <- goingAway settings0
-    runTCPServerWithSocketAndSettings
-        (tcpSettings $ byHTTP2 settings)
-        s
-        $ \sock -> supervising settings $ \wd -> do
-            iobackend0 <- tcpIOBackend settings wd sock
-            let iobackend = watchedIOBackend wd settings iobackend0
-            handOver wd
-            run' settings goAway server iobackend
-
-run' :: Settings -> STM () -> Server -> IOBackend -> IO ()
-run' settings0@Settings{..} goAway server IOBackend{..} =
-    E.bracket
-        (allocConfigForServer settings0 send sendWith recv recvWith mySockAddr peerSockAddr)
-        freeConfigForServer
-        (\conf -> H2Server.runGracefully sconf conf server goAway)
-  where
-    sconf =
-        defaultServerConfig
-            { connectionWindowSize = settingsConnectionWindowSize
-            , settings =
-                (settings defaultServerConfig)
-                    { initialWindowSize = settingsStreamWindowSize
-                    , maxConcurrentStreams = Just settingsConcurrentStreams
-                    , maxHeaderListSize = Just settingsMaxHeaderListSize
-                    , pingRateLimit = settingsPingRateLimit
-                    , emptyFrameRateLimit = settingsEmptyFrameRateLimit
-                    , settingsRateLimit = settingsSettingsRateLimit
-                    , rstRateLimit = settingsRstRateLimit
-                    , rstBurstLimit = settingsRstBurstLimit
-                    }
-            }
+runH2CWithSocket settings s server =
+    runH2C' (onSocket s) settings $ serving server
 
 runIO
     :: Settings
@@ -302,22 +193,87 @@ runIO
     -> Socket
     -> (ServerIO Stream -> IO (IO ()))
     -> IO ()
-runIO settings0 creds s action = do
-    (settings, goAway) <- goingAway settings0
-    runTLSWithSocket' True (byHTTP2 settings) creds s "h2" $ \iobackend _ ->
-        runIO' settings goAway action iobackend
+runIO settings creds s action =
+    runH2 (onSocket s) settings creds $ servingIO action
 
-runIO'
-    :: Settings
-    -> STM ()
-    -> (ServerIO Stream -> IO (IO ()))
-    -> IOBackend
+runIOH2C
+    :: Settings -> Socket -> (ServerIO Stream -> IO (IO ())) -> IO ()
+runIOH2C settings s action =
+    runH2C' (onSocket s) settings $ servingIO action
+
+----------------------------------------------------------------
+
+-- | Accepting connections, and running an action on each.
+type Listen = TCP.ServerSettings -> (Socket -> IO ()) -> IO ()
+
+onAddress :: HostName -> PortNumber -> Listen
+onAddress host port tcp = runTCPServerWithSettings tcp (Just host) (show port)
+
+onSocket :: Socket -> Listen
+onSocket s tcp = runTCPServerWithSocketAndSettings tcp s
+
+-- | Running http2 on a connection.  It closes the connection gracefully
+--   once the 'STM' action succeeds.
+type Serve = ServerConfig -> Config -> STM () -> IO ()
+
+serving :: Server -> Serve
+serving server sconf conf = H2Server.runGracefully sconf conf server
+
+servingIO :: (ServerIO Stream -> IO (IO ())) -> Serve
+servingIO action sconf conf = H2I.runIOGracefully sconf conf action
+
+-- | 'runTLS', handing the connection over to http2 after the handshake
+--   if told so.  Otherwise the watchdog goes on supervising the action.
+runTLS'
+    :: Listen
+    -> Bool
+    -> Settings
+    -> Credentials
+    -> ByteString
+    -> (IOBackend -> STM () -> IO ())
     -> IO ()
-runIO' settings0@Settings{..} goAway action IOBackend{..} =
+runTLS' listen h2 settings0 creds alpn action = do
+    (settings, stopping) <- goingAway settings0
+    listen (tcpSettings settings) $ \sock -> supervising settings $ \wd -> do
+        backend <- mkBackend settings wd (return ()) retry sock
+        ctx <- contextNew backend params
+        -- Given up on once the server is told to stop, and nothing
+        -- after it: what the connection does next is its protocol's to
+        -- end.  No HTTP/2 yet to close gracefully for: closed at once.
+        handshaken <- handshakeWith ctx stopping `E.onException` close sock
+        case handshaken of
+            Left () -> close sock
+            Right () -> do
+                when h2 $ requireH2 ctx `E.onException` byeGivingUp ctx
+                iobackend <- watchedIOBackend wd settings <$> tlsIOBackend ctx sock
+                -- The http2 library supervises the connection from here
+                -- with a watchdog of its own.
+                when h2 $ handOver wd
+                action iobackend stopping
+                byeGivingUp ctx
+  where
+    params = getServerParams settings0 creds alpn
+
+runH2 :: Listen -> Settings -> Credentials -> Serve -> IO ()
+runH2 listen settings0 creds serve = do
+    (settings, goAway) <- goingAway settings0
+    runTLS' listen True (byHTTP2 settings) creds "h2" $ \iobackend _ ->
+        runHTTP2 settings goAway serve iobackend
+
+runH2C' :: Listen -> Settings -> Serve -> IO ()
+runH2C' listen settings0 serve = do
+    (settings, goAway) <- goingAway settings0
+    listen (tcpSettings $ byHTTP2 settings) $ \sock -> supervising settings $ \wd -> do
+        iobackend <- watchedIOBackend wd settings <$> tcpIOBackend settings wd sock
+        handOver wd
+        runHTTP2 settings goAway serve iobackend
+
+runHTTP2 :: Settings -> STM () -> Serve -> IOBackend -> IO ()
+runHTTP2 settings0@Settings{..} goAway serve IOBackend{..} =
     E.bracket
         (allocConfigForServer settings0 send sendWith recv recvWith mySockAddr peerSockAddr)
         freeConfigForServer
-        (\conf -> H2I.runIOGracefully sconf conf action goAway)
+        (\conf -> serve sconf conf goAway)
   where
     sconf =
         defaultServerConfig
@@ -334,19 +290,6 @@ runIO' settings0@Settings{..} goAway action IOBackend{..} =
                     , rstBurstLimit = settingsRstBurstLimit
                     }
             }
-
-runIOH2C
-    :: Settings -> Socket -> (ServerIO Stream -> IO (IO ())) -> IO ()
-runIOH2C settings0 s action = do
-    (settings, goAway) <- goingAway settings0
-    runTCPServerWithSocketAndSettings
-        (tcpSettings $ byHTTP2 settings)
-        s
-        $ \sock -> supervising settings $ \wd -> do
-            iobackend0 <- tcpIOBackend settings wd sock
-            let iobackend = watchedIOBackend wd settings iobackend0
-            handOver wd
-            runIO' settings goAway action iobackend
 
 ----------------------------------------------------------------
 
