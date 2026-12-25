@@ -39,6 +39,7 @@ module Network.HTTP2.TLS.Client (
     settingsConcurrentStreams,
     settingsConnectionWindowSize,
     settingsStreamWindowSize,
+    settingsMaxHeaderListSize,
     settingsServerNameOverride,
     settingsUseServerNameIndication,
     settingsSessionManager,
@@ -391,6 +392,7 @@ defaultClientConfig Settings{..} auth =
             (H2Client.settings $ H2Client.defaultClientConfig)
                 { H2Client.initialWindowSize = settingsStreamWindowSize
                 , H2Client.maxConcurrentStreams = Just settingsConcurrentStreams
+                , H2Client.maxHeaderListSize = Just settingsMaxHeaderListSize
                 , H2Client.pingRateLimit = settingsPingRateLimit
                 , H2Client.emptyFrameRateLimit = settingsEmptyFrameRateLimit
                 , H2Client.settingsRateLimit = settingsSettingsRateLimit

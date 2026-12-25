@@ -1,6 +1,6 @@
 cabal-version: >=1.10
 name:          http2-tls
-version:       0.6.0
+version:       0.6.1
 license:       BSD3
 license-file:  LICENSE
 maintainer:    Kazu Yamamoto <kazu@iij.ad.jp>
@@ -129,6 +129,7 @@ test-suite spec
                         AddressSpec
                         AuthoritySpec
                         GroupSpec
+                        HeaderListSpec
                         OnExceptionSpec
                         TimeoutSpec
                         Util
