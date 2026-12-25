@@ -112,10 +112,8 @@ main = reportingErrors libError $ do
         idle = optIdleTimeout opts
     withMonitor (optMonitor opts) $ do
         ref <- newIORef Nothing
-        let keylog = case optKeyLogFile opts of
-                Nothing -> settingsKeyLogger defaultSettings
-                Just file -> \msg -> appendFile file (msg ++ "\n")
-            settings =
+        keylog <- getLogger $ optKeyLogFile opts
+        let settings =
                 defaultSettings
                     { settingsValidateCert = optValidate opts
                     , settingsKeyLogger = keylog

@@ -1,6 +1,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 
 module Common (
+    getLogger,
     libError,
     Opt,
     numArg,
@@ -12,15 +13,24 @@ module Common (
     reportingErrors,
 ) where
 
+import Control.Concurrent (newMVar, withMVar)
 import qualified Control.Exception as E
 import Control.Monad (foldM)
 import Network.HTTP2.Client (HTTP2Error)
-import Network.TLS (TLSException)
+import Network.TLS (TLSException, defaultKeyLogger)
 import System.Console.GetOpt
 import System.Environment (getProgName)
 import System.Exit
 import System.IO (hPutStr, hPutStrLn, stderr)
 import Text.Read (readMaybe)
+
+-- | Logging keys to the file if given.  One at a time: a file being
+--   written cannot be opened again.
+getLogger :: Maybe FilePath -> IO (String -> IO ())
+getLogger Nothing = return defaultKeyLogger
+getLogger (Just file) = do
+    lock <- newMVar ()
+    return $ \msg -> withMVar lock $ \_ -> appendFile file (msg ++ "\n")
 
 -- | The selector of 'reportingErrors' for this package.
 libError :: E.SomeException -> Maybe String
