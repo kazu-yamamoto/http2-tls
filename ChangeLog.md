@@ -6,6 +6,8 @@
   [#76](https://github.com/kazu-yamamoto/http2-tls/pull/76)
 * Client: share the system certificate store among connections
   [#77](https://github.com/kazu-yamamoto/http2-tls/pull/77)
+* Client: always check ALPN with early data
+  [#78](https://github.com/kazu-yamamoto/http2-tls/pull/78)
 
 ## 0.6.1
 
