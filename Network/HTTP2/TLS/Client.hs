@@ -199,7 +199,9 @@ runTLSWithBackend h2 cliconf settings@Settings{..} serverName port alpn giveUp a
         let moved = readIORef established >>= \e -> when e $ progress wd
         backend <-
             mkBackend Server.defaultSettings wd moved (if h2 then retry else giveUp) sock
-        ctx <- contextNew backend params
+        ctxRef <- newIORef Nothing
+        ctx <- contextNew backend $ if h2 then requiringH2 ctxRef params else params
+        writeIORef ctxRef $ Just ctx
         handshakeWithin wd ctx giveUp
         -- http2 supervises the connection with a watchdog of its own.
         -- Otherwise this one goes on, restarted by what is sent or received.
@@ -347,6 +349,21 @@ tellingTimeout wd action =
         if late
             then E.throwIO H2Client.ConnectionIsTimeout
             else E.throwIO (e :: TLSException)
+
+-- | With early data, the server answers after the handshake returned, so
+--   ALPN is checked when its Finished comes.  tls checks it only if early
+--   data has been sent by then.
+requiringH2 :: IORef (Maybe Context) -> ClientParams -> ClientParams
+requiringH2 ctxRef params = params{clientHooks = hooks{onServerFinished = finished}}
+  where
+    hooks = clientHooks params
+    finished info = do
+        onServerFinished hooks info
+        readIORef ctxRef >>= mapM_ requireIfEarly
+    requireIfEarly ctx = do
+        early <- isEarlyDataOffered ctx
+        -- Sent as an alert and thrown as 'HandshakeFailed' by tls.
+        when early $ requireNegotiatedH2 Uncontextualized ctx
 
 -- | Early data only for sessions of h2: if it is rejected, tls fails unless
 --   the protocol negotiated is the one of the session.

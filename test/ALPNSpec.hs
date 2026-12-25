@@ -61,7 +61,8 @@ clientSpec = describe "client" $ do
 
     it "is required with early data" $
         resuming withoutALPN $ \port s ->
-            -- Found by tls while http2 is reading.
+            -- Found while http2 is reading, whether or not early data
+            -- has been sent by then.
             get C.run port s{C.settingsUseEarlyData = True}
                 `shouldThrow` failedWhileReading
 
@@ -186,7 +187,7 @@ withSession action = do
 
 failedWhileReading :: Selector H2.HTTP2Error
 failedWhileReading (H2.BadThingHappen e)
-    | Just (HandshakeFailed _) <- E.fromException e = True
+    | Just e' <- E.fromException e = notNegotiated e'
 failedWhileReading _ = False
 
 notNegotiated :: Selector TLSException

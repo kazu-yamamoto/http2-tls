@@ -275,16 +275,19 @@ instance HasBackend TLSBackend where
 
 -- | HTTP\/2 over TLS must be negotiated (RFC 9113, 3.3), and on a resumed
 --   connection again (RFC 7301, 3.1).  With a client's early data, the
---   server has not answered yet: tls checks it instead.
+--   server has not answered yet: it is checked later.
 requireH2 :: Context -> IO ()
 requireH2 ctx = do
     early <- isEarlyDataOffered ctx
-    unless early $ do
-        malpn <- getNegotiatedProtocol ctx
-        when (malpn /= Just "h2") $
-            E.throwIO $
-                HandshakeFailed $
-                    Error_Protocol "h2 is not negotiated with ALPN" NoApplicationProtocol
+    unless early $ requireNegotiatedH2 HandshakeFailed ctx
+
+requireNegotiatedH2 :: (TLSError -> TLSException) -> Context -> IO ()
+requireNegotiatedH2 toException ctx = do
+    malpn <- getNegotiatedProtocol ctx
+    when (malpn /= Just "h2") $
+        E.throwIO $
+            toException $
+                Error_Protocol "h2 is not negotiated with ALPN" NoApplicationProtocol
 
 -- | close_notify, as a last word, given up on after a second: handed over
 --   to http2, nothing else bounded it.
