@@ -71,7 +71,7 @@ import Network.HTTP2.Client (Authority, Client, ClientConfig)
 import qualified Network.HTTP2.Client as H2Client
 import Network.Socket
 import Network.TLS hiding (HostName)
-import System.X509 (getSystemCertificateStore)
+import System.X509 (getCachedSystemCertificateStore)
 
 import Network.HTTP2.TLS.Client.Settings
 import Network.HTTP2.TLS.Config
@@ -455,7 +455,7 @@ getClientParams Settings{..} sni port alpn = do
         if settingsValidateCert
             then
                 if isEmptyCertificateStore settingsCAStore
-                    then getSystemCertificateStore
+                    then getCachedSystemCertificateStore
                     else return settingsCAStore
             else return mempty
     let shared =
