@@ -8,6 +8,8 @@
   [#77](https://github.com/kazu-yamamoto/http2-tls/pull/77)
 * Client: always check ALPN with early data
   [#78](https://github.com/kazu-yamamoto/http2-tls/pull/78)
+* Client: do not send an IP address in SNI
+  [#79](https://github.com/kazu-yamamoto/http2-tls/pull/79)
 
 ## 0.6.1
 

@@ -16,6 +16,7 @@ import qualified Network.HTTP2.Client as H2
 import qualified Network.HTTP2.Server as H2S
 import qualified Network.HTTP2.TLS.Client as C
 import qualified Network.HTTP2.TLS.Server as S
+import Network.Run.TCP
 import Network.Socket
 import Network.TLS hiding (HostName)
 import Test.Hspec
@@ -55,6 +56,14 @@ spec = describe "authority" $ do
                 settings{C.settingsServerNameOverride = Just "example.com"}
                 port
                 `shouldReturn` "example.com"
+
+    it "is not sent in SNI if it is an IP address" $ do
+        let isSentFor sni auth = sentSNI auth settings `shouldReturn` sni
+        Just "localhost" `isSentFor` "localhost:9001"
+        Nothing `isSentFor` "127.0.0.1:9001"
+        Nothing `isSentFor` "[::1]:9001"
+        sentSNI "localhost" settings{C.settingsServerNameOverride = Just "::1"}
+            `shouldReturn` Nothing
 
     it "is validated without the port" $
         withH2 $ \port -> do
@@ -104,6 +113,30 @@ serverName auth s port = do
                     return []
                 }
     void $ get $ withAuthority auth s' port
+    readIORef ref
+
+-- | What the server gets as SNI.
+sentSNI :: H2.Authority -> C.Settings -> IO (Maybe HostName)
+sentSNI auth s = do
+    creds <- credentials
+    ref <- newIORef Nothing
+    let params =
+            defaultParamsServer
+                { serverShared = defaultShared{sharedCredentials = creds}
+                , serverHooks =
+                    defaultServerHooks
+                        { onServerNameIndication = \sni -> do
+                            writeIORef ref sni
+                            return $ Credentials []
+                        }
+                }
+        serve sock = do
+            ctx <- contextNew sock params
+            handshake ctx
+            sendData ctx "x"
+    withServer (`runTCPServerWithSocket` serve) $ \port ->
+        C.runTLSWithConfig (C.defaultClientConfig s auth) s host port "x" $ \ctx _ _ ->
+            void $ recvData ctx
     readIORef ref
 
 -- | Trusting the certificate of the server only.

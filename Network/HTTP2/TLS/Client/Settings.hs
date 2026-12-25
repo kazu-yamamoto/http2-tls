@@ -56,6 +56,7 @@ data Settings = Settings
     -- than @:authority@.
     , settingsUseServerNameIndication :: Bool
     -- ^ If 'True', SNI is used. Otherwise, the SNI extension is not sent.
+    -- It is never sent if the server name is an IP address.
     --
     -- Default: 'True'
     , settingsAddrInfoFlags :: [AddrInfoFlag]
