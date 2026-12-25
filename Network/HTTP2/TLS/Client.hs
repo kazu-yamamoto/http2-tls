@@ -445,6 +445,17 @@ authorityFor standard host port
     | ':' `elem` host = "[" ++ host ++ "]:" ++ show port
     | otherwise = host ++ ":" ++ show port
 
+-- | Whether a host is a literal IP address, which is not allowed in SNI
+--   (RFC 6066, 3).
+isIPAddress :: HostName -> IO Bool
+isIPAddress host =
+    (found <$> getAddrInfo (Just hints) (Just host) Nothing)
+        `E.catch` \(_ :: E.IOException) -> return False
+  where
+    hints = defaultHints{addrFlags = [AI_NUMERICHOST]}
+    found :: [AddrInfo] -> Bool
+    found = not . null
+
 -- | The host of an authority, without the port nor the brackets of an IPv6
 --   address.
 authorityHost :: Authority -> HostName
@@ -475,6 +486,7 @@ getClientParams Settings{..} sni port alpn = do
                     then getCachedSystemCertificateStore
                     else return settingsCAStore
             else return mempty
+    numeric <- isIPAddress sni
     let shared =
             defaultShared
                 { sharedValidationCache = validateCache
@@ -486,7 +498,8 @@ getClientParams Settings{..} sni port alpn = do
             { clientSupported = supported
             , clientWantSessionResume = settingsWantSessionResume
             , clientWantSessionResumeList = settingsWantSessionResumeList
-            , clientUseServerNameIndication = settingsUseServerNameIndication
+            , clientUseServerNameIndication =
+                settingsUseServerNameIndication && not numeric
             , clientShared = shared
             , clientHooks = hooks
             , clientDebug = debug
