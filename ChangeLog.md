@@ -1,5 +1,10 @@
 # Revision history for http2-tls
 
+## 0.6.3
+
+* Require network 4.0 on Windows
+  [#82](https://github.com/kazu-yamamoto/http2-tls/pull/82)
+
 ## 0.6.2
 
 * Add settingsRstBurstLimit

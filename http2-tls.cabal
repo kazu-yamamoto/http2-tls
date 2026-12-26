@@ -55,6 +55,9 @@ library
         time-manager >=0.5.3 && <0.6,
         tls >=2.7.1 && <2.8
 
+    if os(windows)
+        build-depends: network >=4.0
+
 executable h2-client
     main-is:            h2-client.hs
     hs-source-dirs:     util
@@ -84,7 +87,7 @@ executable h2-client
     else
         buildable: False
 
-    if os(windows) && (impl(ghc >= 9.12.5 && < 9.14) || impl(ghc >= 9.14.2))
+    if os(windows)
         ghc-options: -with-rtsopts=--io-manager=native
 
 executable h2-server
@@ -116,7 +119,7 @@ executable h2-server
     else
         buildable: False
 
-    if os(windows) && (impl(ghc >= 9.12.5 && < 9.14) || impl(ghc >= 9.14.2))
+    if os(windows)
         ghc-options: -with-rtsopts=--io-manager=native
 
 test-suite spec
@@ -152,5 +155,5 @@ test-suite spec
         tls,
         tls-session-manager
 
-    if os(windows) && (impl(ghc >= 9.12.5 && < 9.14) || impl(ghc >= 9.14.2))
+    if os(windows)
         ghc-options: -with-rtsopts=--io-manager=native
